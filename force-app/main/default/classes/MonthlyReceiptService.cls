@@ -158,7 +158,7 @@ public without sharing class MonthlyReceiptService {
         throw fail('NO_CHARGE_LINES', 'לקבלה אין פירוט סכום ותאריך לכל חיוב (תוכננה לפני השינוי)');
       Map<String, Object> line = new Map<String, Object>{
         'TransactionID' => l.deal,
-        'TranDate' => Datetime.newInstance(l.tranDate, Time.newInstance(12, 0, 0, 0)).format('dd/MM/yyyy'),
+        'TranDate' => Datetime.newInstance(l.tranDate, Time.newInstance(12, 0, 0, 0)).format('MM/dd/yyyy'),
         'Description' => CARD_LINE_DESCRIPTION,
         'Sum' => l.sum.setScale(2)
       };

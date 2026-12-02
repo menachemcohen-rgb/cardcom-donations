@@ -490,7 +490,7 @@ private class MonthlyReceiptTest {
     Assert.isTrue(total == r.Total_Amount__c, 'equals Total_Amount__c');
     Map<String, Object> first = (Map<String, Object>) lines[0];
     Assert.areEqual(Long.valueOf(a.Cardcom_Deal_Number__c), Long.valueOf(String.valueOf(first.get('TransactionID'))));
-    Assert.areEqual('05/10/2026', first.get('TranDate'));
+    Assert.areEqual('10/05/2026', first.get('TranDate'));
     Assert.areEqual('06' + a.Cardcom_Deal_Number__c, first.get('asmacta'));
     Assert.areEqual('תרומה בכרטיס אשראי', first.get('Description'));
     Map<String, Object> doc = (Map<String, Object>) body.get('Document');
