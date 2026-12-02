@@ -179,7 +179,7 @@ private class MonthlyReceiptTest {
   // ---------------------------------------------------------------- queueable / service
   @IsTest
   static void issuesReceiptWithCashWhenChosen() {
-    // TC31 with Receipt_Payment_Mode__c = Cash (the default is credit card lines, D33)
+    // TC31 with Receipt_Payment_Mode__c = Cash (the default is DealNumbers, N126)
     setup();
     CardcomService.settingsOverride.Receipt_Payment_Mode__c = 'Cash';
     Opportunity p = TestDataFactory.activePledges(1, 'OnceDaily')[0];
@@ -445,30 +445,67 @@ private class MonthlyReceiptTest {
   }
 
   @IsTest
-  static void defaultModeIsCreditCardLines() {
+  static void defaultModeIsDealNumbers() {
     Cardcom_Setting__mdt s = TestDataFactory.settings();
-    Assert.areEqual('CreditCardLines', MonthlyReceiptService.paymentMode(s), 'blank mode = credit card (D33)');
+    Assert.areEqual('DealNumbers', MonthlyReceiptService.paymentMode(s), 'blank mode = DealNumbers (N126)');
     s.Receipt_Link_Deal_Numbers__c = true;
     Assert.areEqual('DealNumbers', MonthlyReceiptService.paymentMode(s), 'blank mode + the old checkbox on = DealNumbers');
     s.Receipt_Payment_Mode__c = 'Cash';
     Assert.areEqual('Cash', MonthlyReceiptService.paymentMode(s), 'the picklist wins');
+    s.Receipt_Payment_Mode__c = 'CreditCardLines';
+    Assert.areEqual('CreditCardLines', MonthlyReceiptService.paymentMode(s), 'credit card lines only when chosen');
   }
 
   @IsTest
-  static void defaultReceiptSendsCreditCardLines() {
+  static void defaultReceiptSendsDealNumbers() {
     setup();
     Opportunity p = TestDataFactory.activePledges(1, 'OnceDaily')[0];
     receipt(p.Donor_Contact__c, 'Pending', 6, 0);
     CardcomMock m = CardcomMock.install().always(DOC_PATH, 200, issued(50140));
     issue();
     Map<String, Object> body = m.lastBody(DOC_PATH);
-    Assert.isFalse(body.containsKey('Cash'));
-    Assert.areEqual(2, ((List<Object>) body.get('CustomFields')).size());
+    Assert.isFalse(body.containsKey('Cash'), 'no cash block');
+    Assert.isFalse(body.containsKey('CustomFields'), 'no credit card lines');
+    List<Object> deals = (List<Object>) body.get('DealNumbers');
+    Assert.areEqual(2, deals.size(), 'one item per charge');
+    Assert.areEqual(7000, ((Map<String, Object>) deals[0]).get('DealNumber'));
+    Assert.areEqual(7001, ((Map<String, Object>) deals[1]).get('DealNumber'));
+    Assert.areEqual(1, ((Map<String, Object>) deals[0]).size(), 'item is { DealNumber } only');
+    Assert.isFalse(((Map<String, Object>) body.get('Document')).containsKey('DealNumbers'), 'top level, not inside Document');
+  }
+
+  @IsTest
+  static void dealNumbersWithoutChargesFailWithoutSending() {
+    setup();
+    Opportunity p = TestDataFactory.activePledges(1, 'OnceDaily')[0];
+    Monthly_Receipt__c r = receipt(p.Donor_Contact__c, 'Pending', 6, 0);
+    r.Deal_Numbers__c = '[]';
+    update r;
+    CardcomMock m = CardcomMock.install().always(DOC_PATH, 200, issued(1));
+    issue();
+    Monthly_Receipt__c after = [SELECT Status__c, Error_Code__c, Attempt_Count__c FROM Monthly_Receipt__c WHERE Id = :r.Id];
+    Assert.areEqual('Failed', after.Status__c);
+    Assert.areEqual('NO_CHARGE_LINES', after.Error_Code__c);
+    Assert.areEqual(5, after.Attempt_Count__c.intValue(), 'no automatic retry');
+    Assert.areEqual(0, m.requestsTo(DOC_PATH).size(), 'nothing sent to Cardcom, never cash');
+  }
+
+  @IsTest
+  static void unknownPaymentModeFailsWithoutSending() {
+    setup();
+    CardcomService.settingsOverride.Receipt_Payment_Mode__c = 'Bogus';
+    Opportunity p = TestDataFactory.activePledges(1, 'OnceDaily')[0];
+    Monthly_Receipt__c r = receipt(p.Donor_Contact__c, 'Pending', 6, 0);
+    CardcomMock m = CardcomMock.install().always(DOC_PATH, 200, issued(1));
+    issue();
+    Assert.areEqual('BAD_PAYMENT_MODE', [SELECT Error_Code__c FROM Monthly_Receipt__c WHERE Id = :r.Id].Error_Code__c);
+    Assert.areEqual(0, m.requestsTo(DOC_PATH).size());
   }
 
   @IsTest
   static void creditCardLinesOneLinePerChargeAndNoCash() {
     setup();
+    CardcomService.settingsOverride.Receipt_Payment_Mode__c = 'CreditCardLines';
     Opportunity p = TestDataFactory.activePledges(1, 'TwiceDaily')[0];
     Charge__c a = success(p, Date.newInstance(2026, 10, 5), 'AM', 3);
     Charge__c b = success(p, Date.newInstance(2026, 10, 5), 'PM', 2.5);
@@ -502,6 +539,7 @@ private class MonthlyReceiptTest {
   static void creditCardLinesNeedPerChargeDetails() {
     // receipts planned before the change hold plain deal numbers: fail, never fall back to cash
     setup();
+    CardcomService.settingsOverride.Receipt_Payment_Mode__c = 'CreditCardLines';
     Opportunity p = TestDataFactory.activePledges(1, 'OnceDaily')[0];
     Monthly_Receipt__c r = receipt(p.Donor_Contact__c, 'Pending', 6, 0);
     r.Deal_Numbers__c = '[7000,7001]'; // old format
