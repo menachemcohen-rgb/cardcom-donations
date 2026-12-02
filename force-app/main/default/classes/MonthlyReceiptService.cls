@@ -47,13 +47,14 @@ public without sharing class MonthlyReceiptService {
   }
 
   /**
-   * Receipt_Payment_Mode__c. Blank → credit card lines (every donation is a card charge; client, 4.11.2026), unless the older
-   * checkbox Receipt_Link_Deal_Numbers__c is on (→ DealNumbers). Cash only when chosen explicitly.
+   * Receipt_Payment_Mode__c. Blank → DealNumbers (N126: production receipt 23186, 2.12.2026, shows the tax-authority approval
+   * number, credit card payment and every transaction). The older checkbox Receipt_Link_Deal_Numbers__c also means DealNumbers.
+   * Cash and CreditCardLines only when chosen explicitly.
    */
   public static String paymentMode(Cardcom_Setting__mdt s) {
     if (String.isNotBlank(s.Receipt_Payment_Mode__c))
       return s.Receipt_Payment_Mode__c;
-    return s.Receipt_Link_Deal_Numbers__c == true ? MODE_DEAL_NUMBERS : MODE_CARD_LINES;
+    return MODE_DEAL_NUMBERS;
   }
 
   /**
@@ -130,19 +131,24 @@ public without sharing class MonthlyReceiptService {
     r.Email_Sent_To__c = email;
     Map<String, Object> body = new Map<String, Object>{ 'Document' => doc }; // ApiName/ApiPassword added by CardcomService
     // One product line = donor's monthly total; the payment block must equal it or Cardcom returns 6311 (U7).
-    // CreditCardLines (default, D33): CustomFields, one credit card line per charge — verify with Cardcom before the first run
-    // (9996 on 2.11 with transactions of another company; Q15). Cash: passed on 1001 (2.11.2026), but the receipt shows cash.
-    // DealNumbers: on 1001 alone → 6311, only [0] linked (U8).
+    // DealNumbers (default, N126): top-level DealNumbers, one item per charge, no CustomFields and no Cash — production receipt
+    // 23186 (2.12.2026) carries the tax-authority approval number. CreditCardLines (CustomFields): November 2026 receipts came out
+    // without that number. Cash: the receipt shows cash. Both only when chosen explicitly. No mode ever falls back to another.
     String mode = paymentMode(s);
-    if (mode == MODE_CARD_LINES)
-      body.put('CustomFields', cardLines(r, charges));
-    else if (mode == MODE_DEAL_NUMBERS && !charges.isEmpty()) {
+    if (mode == MODE_DEAL_NUMBERS) {
+      if (charges.isEmpty())
+        throw fail('NO_CHARGE_LINES', 'אין חיובים לקבלה');
       List<Object> deals = new List<Object>();
       for (ChargeLine l : charges)
         deals.add(new Map<String, Object>{ 'DealNumber' => l.deal });
       body.put('DealNumbers', deals);
-    } else
+    } else if (mode == MODE_CARD_LINES) {
+      body.put('CustomFields', cardLines(r, charges));
+    } else if (mode == MODE_CASH) {
       body.put('Cash', r.Total_Amount__c);
+    } else {
+      throw fail('BAD_PAYMENT_MODE', 'אופן תשלום לא מוכר: ' + mode);
+    }
     return body;
   }
 

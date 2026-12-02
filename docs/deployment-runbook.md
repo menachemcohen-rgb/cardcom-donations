@@ -146,7 +146,7 @@ Deploy to an org that already runs 0.1.x:
 1. `DonationSetup.request('UNSCHEDULE_ALL');` and wait until no `Donations …` job is left (as in step 3).
 2. Deploy in this order (or as one deploy):
    - `objects/Cardcom_Setting__mdt/fields/Receipt_Payment_Mode__c.field-meta.xml` (new picklist), then the record
-     `customMetadata/Cardcom_Setting.Default` (`Receipt_Payment_Mode__c = CreditCardLines`, D33) and the field
+     `customMetadata/Cardcom_Setting.Default` (`Receipt_Payment_Mode__c = DealNumbers` since release 0.2.1, N126; was `CreditCardLines`, D33) and the field
      `Charge_Settings__c.Receipt_Day_Of_Month__c` (default 2);
    - classes `MonthlyReceiptPlanner`, `MonthlyReceiptService`, `MonthlyReceiptQueueable`, `MonthlyReceiptScheduler`,
      `MonthlyReceiptRetryAction`, the new `MonthlyReceiptPlanAction`, and `MonthlyReceiptTest`;
@@ -162,7 +162,17 @@ Deploy to an org that already runs 0.1.x:
    `CreditCardLines` marks them `Failed` / `NO_CHARGE_LINES` instead of sending them.
 6. Sandbox: the 2–10 December run now plans every November charge that has no receipt, including avi@fried.com's (left out on purpose on
    4.11). Link those charges to a receipt by hand, or point that Contact's email to a test address, before 2.12.
-7. Receipt check 6 (`docs/receipt-go-live-checklist.md`) must pass before the first run on the 2nd: the default is credit card lines.
+7. Receipt check 6 (`docs/receipt-go-live-checklist.md`) must pass before the first run on the 2nd.
+
+## Release 0.2.1 — monthly receipt sends DealNumbers (N126)
+
+1. Not during a receipt run (2nd–10th of the month, from `Receipt_Time__c`): check that no `Monthly_Receipt__c` is `Processing`.
+2. Deploy the record `customMetadata/Cardcom_Setting.Default` (`Receipt_Payment_Mode__c = DealNumbers`) and the classes
+   `MonthlyReceiptService`, `MonthlyReceiptPlanner`, `MonthlyReceiptTest`, running `MonthlyReceiptTest`. In production the record
+   holds production values (`config/prod-values.local.json`): change only `Receipt_Payment_Mode__c`, in Setup → Custom Metadata Types →
+   Cardcom Setting → Default, or through `scripts/prod/build-prod.py`; never deploy the repo's sandbox record to production.
+3. Receipts already issued are not re-issued: Cardcom returns the first document for a known `ExternalId`.
+4. Receipts planned before N94 hold plain deal numbers; DealNumbers mode sends them as they are.
 
 ## Rollback
 
