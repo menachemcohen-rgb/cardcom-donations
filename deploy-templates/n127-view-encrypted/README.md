@@ -1,5 +1,7 @@
 # N127 — temporary permission set "View Encrypted Data"
 
+**Done (3.12.2026):** created in production, used for the copy, assignment removed and permission set deleted. Kept for reference.
+
 Only for the one-off `TaxIdTextBackfillBatch` (copy of the Israeli ID from the encrypted `Donor_Tax_Id__c` to
 `Donor_Tax_Id_Text__c`). On 3.12.2026 no active production user had View Encrypted Data.
 
