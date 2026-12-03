@@ -137,7 +137,11 @@ private class DonorPortalResourceTest {
   @IsTest
   static void cardReplacementPrefillsTheContactIdNumber() {
     setup();
-    update new Contact(Id = [SELECT Donor_Contact__c FROM Opportunity WHERE Id = :p.Id].Donor_Contact__c, Donor_Tax_Id__c = '123456782');
+    update new Contact(
+      Id = [SELECT Donor_Contact__c FROM Opportunity WHERE Id = :p.Id]
+      .Donor_Contact__c,
+      Donor_Tax_Id_Text__c = '123456782'
+    );
     CardcomMock m = CardcomMock.install().always('LowProfile/Create', 200, CardcomMock.lpCreated('lp-card-0000000001'));
     Test.startTest();
     call('card', new Map<String, Object>{ 'token' => link('card'), 'returnUrlBase' => TestDataFactory.RETURN_URL });

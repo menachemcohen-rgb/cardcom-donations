@@ -190,12 +190,12 @@ global without sharing class DonorPortalResource {
         Donor_Last_Name__c,
         Donor_Contact__r.FirstName,
         Donor_Contact__r.LastName,
-        Donor_Contact__r.Donor_Tax_Id__c
+        Donor_Contact__r.Donor_Tax_Id_Text__c
       FROM Opportunity
       WHERE Id = :p.Id AND Type = :pledgeType
     ];
     Contact c = d.Donor_Contact__r;
-    String taxId = c?.Donor_Tax_Id__c;
+    String taxId = c?.Donor_Tax_Id_Text__c;
     String ownerName = c != null && String.isNotBlank(c.LastName)
       ? ((c.FirstName == null ? '' : c.FirstName) + ' ' + c.LastName).trim()
       : ((d.Donor_First_Name__c == null ? '' : d.Donor_First_Name__c) +

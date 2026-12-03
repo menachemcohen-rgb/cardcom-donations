@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Release N127 (prod): the donor's Israeli ID moves from the encrypted Donor_Tax_Id__c to the text Donor_Tax_Id_Text__c
+  (Contact + Opportunity), so the monthly receipt sends the full ID to Cardcom (only when exactly 9 digits).
+  New fields: FLS Donations_Admin + Donations_Integration (read/edit). VR_Tax_Id_Format moves to the new field.
+  The old encrypted fields and Tax_Id_Hash__c are not changed or removed.
+  The layout "Opportunity-Micro Donation Pledge Layout" is updated in the repo but NOT in this package (production layouts may be
+  edited by hand): add Donor_Tax_Id_Text__c to the layout by hand if wanted.
+  Receipts run on the 2nd: deploy outside the receipt run and outside the charge times.
+  sf project deploy validate --target-org prod -x manifest/release-n127-prod.xml --test-level RunSpecifiedTests --tests TaxIdTextBackfillBatchTest MonthlyReceiptTest ContactMatcherTest ContactNormalizationTest ContactDedupSimulationTest DonationPledgeResourceTest DonorPortalResourceTest PledgeValidationRulesTest PledgeActivationServiceTest MetadataSmokeTest
+  then (deployment team, after approval): sf project deploy quick --job-id <id> --target-org prod
+  After the deploy: as a user with "View Encrypted Data", Execute Anonymous  TaxIdTextBackfillBatch.run(true);  (dry run, counts)
+  then  TaxIdTextBackfillBatch.run(false);  then scripts/apex/verify-tax-id-text.apex.
+-->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>ContactDedupSimulationTest</members>
+        <members>ContactMatcher</members>
+        <members>ContactMatcherTest</members>
+        <members>ContactNormalization</members>
+        <members>ContactNormalizationTest</members>
+        <members>DonationPledgeResource</members>
+        <members>DonationPledgeResourceTest</members>
+        <members>DonorPortalResource</members>
+        <members>DonorPortalResourceTest</members>
+        <members>MetadataSmokeTest</members>
+        <members>MonthlyReceiptQueueable</members>
+        <members>MonthlyReceiptService</members>
+        <members>MonthlyReceiptTest</members>
+        <members>PledgeActivationService</members>
+        <members>PledgeValidationRulesTest</members>
+        <members>TaxIdTextBackfillBatch</members>
+        <members>TaxIdTextBackfillBatchTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>Contact.Donor_Tax_Id_Text__c</members>
+        <members>Opportunity.Donor_Tax_Id_Text__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>Contact-iw</members>
+        <members>Opportunity-iw</members>
+        <name>CustomObjectTranslation</name>
+    </types>
+    <types>
+        <members>Donations_Admin</members>
+        <members>Donations_Integration</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>Contact.VR_Tax_Id_Format</members>
+        <name>ValidationRule</name>
+    </types>
+    <version>62.0</version>
+</Package>

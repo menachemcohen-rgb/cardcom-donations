@@ -101,7 +101,7 @@
         <layoutColumns>
             <layoutItems>
                 <behavior>Readonly</behavior>
-                <field>Donor_Tax_Id__c</field>
+                <field>Donor_Tax_Id_Text__c</field>
             </layoutItems>
             <layoutItems>
                 <behavior>Readonly</behavior>

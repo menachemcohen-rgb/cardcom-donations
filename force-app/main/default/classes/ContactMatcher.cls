@@ -107,7 +107,7 @@ public without sharing class ContactMatcher {
   }
 
   static final String FIELDS =
-    'Id, FirstName, LastName, Email, MobilePhone, OtherPhone, Donor_Tax_Id__c, ' +
+    'Id, FirstName, LastName, Email, MobilePhone, OtherPhone, Donor_Tax_Id_Text__c, ' +
     'Email_Normalized__c, Phone_Normalized__c, Tax_Id_Hash__c, Needs_Review__c, Review_Reason__c, LastModifiedDate, CreatedDate';
 
   static List<Contact> loadCandidates(Set<Id> dupIds, String em, String ph, String tx) {
@@ -163,7 +163,7 @@ public without sharing class ContactMatcher {
         LastName = donor.lastName,
         Email = donor.email,
         MobilePhone = donor.phone,
-        Donor_Tax_Id__c = donor.taxId,
+        Donor_Tax_Id_Text__c = donor.taxId,
         Donor_Source__c = 'WP_Micro'
       );
       Database.SaveResult sr = Database.insert(c, o);
@@ -218,9 +218,9 @@ public without sharing class ContactMatcher {
       c.MobilePhone = donor.phone;
     else if (ph != null && normPhone(c.MobilePhone) != ph && String.isBlank(c.OtherPhone))
       c.OtherPhone = donor.phone;
-    if (String.isBlank(c.Donor_Tax_Id__c)) {
+    if (String.isBlank(c.Donor_Tax_Id_Text__c)) {
       if (tx != null)
-        c.Donor_Tax_Id__c = donor.taxId;
+        c.Donor_Tax_Id_Text__c = donor.taxId;
     } else if (tx != null && c.Tax_Id_Hash__c != tx)
       review.add('ת"ז שונה');
   }

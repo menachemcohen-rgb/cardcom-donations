@@ -35,7 +35,7 @@ try {
     List<Contact> seeds = new List<Contact>{
         new Contact(FirstName = 'Avi', LastName = 'Sim' + run, Email = eA.toUpperCase(), MobilePhone = intl(mA)),
         new Contact(FirstName = 'Ben', LastName = 'Sim' + run, Email = eB, Phone = mB.substring(0, 3) + ' ' + mB.substring(3)),
-        new Contact(LastName = 'Sim' + run, Donor_Tax_Id__c = idC),
+        new Contact(LastName = 'Sim' + run, Donor_Tax_Id_Text__c = idC),
         new Contact(FirstName = 'Dana', LastName = 'Sim' + run, Email = eD)
     };
     Database.insert(seeds, o);

@@ -14,7 +14,7 @@ private class ContactMatcherTest {
 
   static Contact byEmail(String email) {
     return [
-      SELECT Id, FirstName, LastName, Email, MobilePhone, OtherPhone, Donor_Tax_Id__c, Needs_Review__c, Review_Reason__c
+      SELECT Id, FirstName, LastName, Email, MobilePhone, OtherPhone, Donor_Tax_Id_Text__c, Needs_Review__c, Review_Reason__c
       FROM Contact
       WHERE Email = :email
     ];
@@ -73,7 +73,7 @@ private class ContactMatcherTest {
   @IsTest
   static void matchesByTaxIdHashOnly() {
     ContactMatcher.skipDuplicateRules = true;
-    Contact withId = new Contact(LastName = 'Mizrahi', Donor_Tax_Id__c = VALID_ID);
+    Contact withId = new Contact(LastName = 'Mizrahi', Donor_Tax_Id_Text__c = VALID_ID);
     insert withId;
     ContactMatcher.Result r = ContactMatcher.matchOrCreate(input('new@example.com', '0527777777', VALID_ID));
     Assert.areEqual(withId.Id, r.contactId);
@@ -97,11 +97,11 @@ private class ContactMatcherTest {
   @IsTest
   static void differentTaxIdIsNotOverwritten() {
     ContactMatcher.skipDuplicateRules = true;
-    Contact c = new Contact(LastName = 'Peretz', Email = 'peretz@example.com', Donor_Tax_Id__c = VALID_ID);
+    Contact c = new Contact(LastName = 'Peretz', Email = 'peretz@example.com', Donor_Tax_Id_Text__c = VALID_ID);
     insert c;
     ContactMatcher.matchOrCreate(input('peretz@example.com', null, '000000018'));
     c = byEmail('peretz@example.com');
-    Assert.areEqual(VALID_ID, c.Donor_Tax_Id__c);
+    Assert.areEqual(VALID_ID, c.Donor_Tax_Id_Text__c);
     Assert.isTrue(c.Review_Reason__c.contains('ת"ז שונה'));
   }
 
@@ -111,9 +111,9 @@ private class ContactMatcherTest {
     ContactMatcher.Result r = ContactMatcher.match(input('fresh@example.com', '0523333333', VALID_ID));
     Assert.isTrue(r.created);
     Assert.areEqual('New', r.method);
-    Contact c = [SELECT Donor_Source__c, Donor_Tax_Id__c, Email_Normalized__c, Tax_Id_Hash__c FROM Contact WHERE Id = :r.contactId];
+    Contact c = [SELECT Donor_Source__c, Donor_Tax_Id_Text__c, Email_Normalized__c, Tax_Id_Hash__c FROM Contact WHERE Id = :r.contactId];
     Assert.areEqual('WP_Micro', c.Donor_Source__c);
-    Assert.areEqual(VALID_ID, c.Donor_Tax_Id__c);
+    Assert.areEqual(VALID_ID, c.Donor_Tax_Id_Text__c);
     Assert.areEqual('fresh@example.com', c.Email_Normalized__c);
     Assert.areEqual(ContactMatcher.taxIdHash(VALID_ID), c.Tax_Id_Hash__c);
   }

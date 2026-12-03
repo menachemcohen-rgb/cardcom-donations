@@ -24,7 +24,7 @@ private class ContactDedupSimulationTest {
     List<Contact> cs = new List<Contact>{
       new Contact(FirstName = 'Avi', LastName = 'Cohen', Email = 'Avi@Example.COM', MobilePhone = '+972-52-111-1111'),
       new Contact(FirstName = 'Ben', LastName = 'Levi', Email = 'ben@example.com', Phone = '052 222 2222'),
-      new Contact(LastName = 'Mizrahi', Donor_Tax_Id__c = VALID_ID),
+      new Contact(LastName = 'Mizrahi', Donor_Tax_Id_Text__c = VALID_ID),
       new Contact(FirstName = 'Dana', LastName = 'Katz', Email = 'dana@example.com')
     };
     Database.insert(cs, o);
