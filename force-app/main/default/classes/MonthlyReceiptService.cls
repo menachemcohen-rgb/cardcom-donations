@@ -59,7 +59,7 @@ public without sharing class MonthlyReceiptService {
 
   /**
    * Fallback donor data from the donor's pledges (record-type guarded, newest activation first) for receipts whose Contact lacks
-   * an email or Israeli ID. E16: Donor_Tax_Id__c is selected, never filtered — the first non-blank value is picked in Apex.
+   * an email or Israeli ID. E16: Donor_Tax_Id_Text__c is selected, never filtered — the first non-blank value is picked in Apex.
    */
   public class Donors {
     final Map<Id, String> email = new Map<Id, String>();
@@ -68,23 +68,29 @@ public without sharing class MonthlyReceiptService {
     public Donors(List<Monthly_Receipt__c> rs) {
       Set<Id> need = new Set<Id>();
       for (Monthly_Receipt__c r : rs)
-        if (String.isBlank(r.Contact__r.Email) || String.isBlank(r.Contact__r.Donor_Tax_Id__c))
+        if (String.isBlank(r.Contact__r.Email) || !isFullTaxId(r.Contact__r.Donor_Tax_Id_Text__c))
           need.add(r.Contact__c);
       if (need.isEmpty())
         return;
       String pledgeType = MicroPledges.TYPE;
       for (Opportunity p : [
-        SELECT Donor_Contact__c, Donor_Email__c, Donor_Tax_Id__c
+        SELECT Donor_Contact__c, Donor_Email__c, Donor_Tax_Id_Text__c
         FROM Opportunity
         WHERE Type = :pledgeType AND Donor_Contact__c IN :need
         ORDER BY Activated_At__c DESC NULLS LAST
       ]) {
         if (!email.containsKey(p.Donor_Contact__c) && String.isNotBlank(p.Donor_Email__c))
           email.put(p.Donor_Contact__c, p.Donor_Email__c);
-        if (!taxId.containsKey(p.Donor_Contact__c) && String.isNotBlank(p.Donor_Tax_Id__c))
-          taxId.put(p.Donor_Contact__c, p.Donor_Tax_Id__c);
+        if (!taxId.containsKey(p.Donor_Contact__c) && isFullTaxId(p.Donor_Tax_Id_Text__c))
+          taxId.put(p.Donor_Contact__c, p.Donor_Tax_Id_Text__c);
       }
     }
+  }
+
+  /** N127: true only for exactly 9 digits (^[0-9]{9}$). */
+  @TestVisible
+  static Boolean isFullTaxId(String v) {
+    return v != null && Pattern.matches('[0-9]{9}', v);
   }
 
   /** Single receipt (loads its own fallbacks). */
@@ -101,7 +107,8 @@ public without sharing class MonthlyReceiptService {
     String email = String.isNotBlank(c.Email) ? c.Email : donors.email.get(r.Contact__c);
     if (String.isBlank(email))
       return null;
-    String taxId = String.isNotBlank(c.Donor_Tax_Id__c) ? c.Donor_Tax_Id__c : donors.taxId.get(r.Contact__c);
+    // N127: TaxId only when it is exactly 9 digits (never a mask or partial value); otherwise the receipt goes without it.
+    String taxId = isFullTaxId(c.Donor_Tax_Id_Text__c) ? c.Donor_Tax_Id_Text__c : donors.taxId.get(r.Contact__c);
     List<ChargeLine> charges = chargeLines(r.Deal_Numbers__c);
     String monthHe = monthNameHe(r.Period_Month__c.month()) + ' ' + r.Period_Month__c.year();
     Cardcom_Setting__mdt s = CardcomService.settings();
@@ -126,7 +133,7 @@ public without sharing class MonthlyReceiptService {
     };
     if (String.isNotBlank(c.MobilePhone))
       doc.put('Mobile', c.MobilePhone); // N124: any number, Israeli or not
-    if (String.isNotBlank(taxId))
+    if (isFullTaxId(taxId))
       doc.put('TaxId', taxId);
     r.Email_Sent_To__c = email;
     Map<String, Object> body = new Map<String, Object>{ 'Document' => doc }; // ApiName/ApiPassword added by CardcomService

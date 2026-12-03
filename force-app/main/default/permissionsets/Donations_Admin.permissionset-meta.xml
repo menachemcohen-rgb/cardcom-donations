@@ -221,6 +221,11 @@
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
+        <editable>true</editable>
+        <field>Contact.Donor_Tax_Id_Text__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
         <editable>false</editable>
         <field>Contact.Email_Normalized__c</field>
         <readable>true</readable>
@@ -443,6 +448,11 @@
     <fieldPermissions>
         <editable>false</editable>
         <field>Opportunity.Donor_Tax_Id__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Opportunity.Donor_Tax_Id_Text__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

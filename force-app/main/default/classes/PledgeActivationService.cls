@@ -23,7 +23,7 @@ public without sharing class PledgeActivationService {
         Donor_Last_Name__c,
         Donor_Email__c,
         Donor_Phone__c,
-        Donor_Tax_Id__c
+        Donor_Tax_Id_Text__c
       FROM Opportunity
       WHERE Id = :pledgeId AND Type = :pledgeType
       FOR UPDATE
@@ -35,7 +35,7 @@ public without sharing class PledgeActivationService {
       return false;
     }
     ContactMatcher.Result m = ContactMatcher.matchOrCreate(
-      new ContactMatcher.DonorInput(p.Donor_First_Name__c, p.Donor_Last_Name__c, p.Donor_Email__c, p.Donor_Phone__c, p.Donor_Tax_Id__c)
+      new ContactMatcher.DonorInput(p.Donor_First_Name__c, p.Donor_Last_Name__c, p.Donor_Email__c, p.Donor_Phone__c, p.Donor_Tax_Id_Text__c)
     );
     Datetime now = Datetime.now();
     update new Opportunity(

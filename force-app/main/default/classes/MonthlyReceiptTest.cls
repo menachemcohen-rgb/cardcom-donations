@@ -183,7 +183,7 @@ private class MonthlyReceiptTest {
     setup();
     CardcomService.settingsOverride.Receipt_Payment_Mode__c = 'Cash';
     Opportunity p = TestDataFactory.activePledges(1, 'OnceDaily')[0];
-    update new Contact(Id = p.Donor_Contact__c, Donor_Tax_Id__c = '123456782');
+    update new Contact(Id = p.Donor_Contact__c, Donor_Tax_Id_Text__c = '123456782');
     Monthly_Receipt__c r = receipt(p.Donor_Contact__c, 'Pending', 6, 0);
     CardcomMock m = CardcomMock.install().always(DOC_PATH, 200, issued(50123));
     issue();
@@ -260,13 +260,38 @@ private class MonthlyReceiptTest {
     setup();
     Opportunity p = TestDataFactory.activePledges(1, 'OnceDaily')[0];
     update new Contact(Id = p.Donor_Contact__c, Email = null);
-    update new Opportunity(Id = p.Id, Donor_Tax_Id__c = '123456782', Donor_Email__c = 'pledge@example.com');
+    update new Opportunity(Id = p.Id, Donor_Tax_Id_Text__c = '123456782', Donor_Email__c = 'pledge@example.com');
     receipt(p.Donor_Contact__c, 'Pending', 6, 0);
     CardcomMock m = CardcomMock.install().always(DOC_PATH, 200, issued(50125));
     issue();
     Map<String, Object> doc = (Map<String, Object>) m.lastBody(DOC_PATH).get('Document');
     Assert.areEqual('123456782', doc.get('TaxId'));
     Assert.areEqual('pledge@example.com', doc.get('Email'));
+  }
+
+  @IsTest
+  static void maskedOrPartialTaxIdIsNotSent() {
+    // N127: TaxId goes to Cardcom only as exactly 9 digits; a mask or partial value is dropped and the receipt is still issued
+    setup();
+    Opportunity p = TestDataFactory.activePledges(1, 'OnceDaily')[0];
+    update new Opportunity(Id = p.Id, Donor_Tax_Id_Text__c = '*****6782');
+    Monthly_Receipt__c r = receipt(p.Donor_Contact__c, 'Pending', 6, 0);
+    CardcomMock m = CardcomMock.install().always(DOC_PATH, 200, issued(50126));
+    issue();
+    Map<String, Object> doc = (Map<String, Object>) m.lastBody(DOC_PATH).get('Document');
+    Assert.isFalse(doc.containsKey('TaxId'), 'no TaxId for a masked value');
+    Assert.areEqual('Issued', [SELECT Status__c FROM Monthly_Receipt__c WHERE Id = :r.Id].Status__c);
+  }
+
+  @IsTest
+  static void fullTaxIdIsExactlyNineDigits() {
+    Assert.isTrue(MonthlyReceiptService.isFullTaxId('000000018'));
+    Assert.isFalse(MonthlyReceiptService.isFullTaxId(null));
+    Assert.isFalse(MonthlyReceiptService.isFullTaxId(''));
+    Assert.isFalse(MonthlyReceiptService.isFullTaxId('12345678'));
+    Assert.isFalse(MonthlyReceiptService.isFullTaxId('1234567890'));
+    Assert.isFalse(MonthlyReceiptService.isFullTaxId('*****6782'));
+    Assert.isFalse(MonthlyReceiptService.isFullTaxId(' 12345678'));
   }
 
   @IsTest
