@@ -83,7 +83,7 @@ private class MetadataSmokeTest {
         new F('Donor_Tax_Id_Text__c', Schema.DisplayType.STRING).len(9),
         new F('Tax_Id_Hash__c', Schema.DisplayType.STRING).len(64),
         new F('Email_Normalized__c', Schema.DisplayType.STRING).len(255),
-        new F('Phone_Normalized__c', Schema.DisplayType.STRING).len(10),
+        new F('Phone_Normalized__c', Schema.DisplayType.STRING).len(16),
         new F('Needs_Review__c', Schema.DisplayType.BOOLEAN),
         new F('Review_Reason__c', Schema.DisplayType.TEXTAREA).len(2000),
         new F('Donor_Source__c', Schema.DisplayType.PICKLIST)

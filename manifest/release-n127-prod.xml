@@ -9,6 +9,9 @@
   Receipts run on the 2nd: deploy outside the receipt run and outside the charge times.
   sf project deploy validate --target-org prod -x manifest/release-n127-prod.xml --test-level RunSpecifiedTests --tests TaxIdTextBackfillBatchTest MonthlyReceiptTest ContactMatcherTest ContactNormalizationTest ContactDedupSimulationTest DonationPledgeResourceTest DonorPortalResourceTest PledgeValidationRulesTest PledgeActivationServiceTest MetadataSmokeTest
   then (deployment team, after approval): sf project deploy quick --job-id <id> --target-org prod
+  Deployed 3.12.2026 16:32 (validate 0Afhd0000007WhVCAU, 113 tests, 0 failures; quick deploy 0Afhd0000007WXqCAM) as a metadata
+  package converted from this manifest, with the Opportunity-iw <recordTypes> Micro_Donation_Pledge entry removed (production has
+  no such record type; build-prod.py strips it the same way).
   After the deploy: as a user with "View Encrypted Data", Execute Anonymous  TaxIdTextBackfillBatch.run(true);  (dry run, counts)
   then  TaxIdTextBackfillBatch.run(false);  then scripts/apex/verify-tax-id-text.apex.
 -->
