@@ -95,6 +95,13 @@ Also automated for Prompt 3 (no B11 number):
 | New card and new amount in one step | `newAmountWithTheCardAppliesOnlyWhenTheCardIsSaved`, `failedCardKeepsTheOldAmount`, `cardWithoutOrWithTheSameAmountChangesNoAmount`, `cardWithAnAmountOutOfRangeIsRefusedBeforeCardcom`; PHP `testCardCarriesTheNewAmount` | Tab "החלפת כרטיס", pick 5 ₪, "החלפת כרטיס", save test card `4580280000000008`. Message ends "הסכום עודכן ל-5.00 ₪ לכל חיוב."; the pledge has the new token and amount 5; change log "Card" and "Amount". Cancel the card instead: amount unchanged. |
 | Either link works on every tab | `amountOutOfRangeOrWrongLinkIsRefused` | Open the "החלפת כרטיס" link and change the amount on the "שינוי סכום" tab: it works. |
 
+## Amount changes through the office only (N130)
+
+| Scenario | Automated | Manual (sandbox) |
+|---|---|---|
+| No amount change on the donor page | `DonorPortalResourceTest.amountChangeIsRefused`, `amountSentWithTheCardIsIgnored`; PHP `PortalAjaxTest.testAmountChangeIsGone`; JS `portal: no amount change controls` | Open any donor link (also an old `?a=amount` link): the page shows the amounts, card replacement only, and the footer "לשינוי סכום התרומה, להפסקת ההוראה או לכל שאלה". |
+| No amount link in donor emails | `DonorEmailServiceTest.noDonorTemplateOffersAnAmountChange`, `welcomeDefaultHasOnlyTheCardLink` | Welcome, monthly summary and payment-failed emails show only "החלפת כרטיס אשראי". |
+
 ## WordPress — form and donor page (Prompt 10)
 
 Staging site with the plugin installed (`docs/wp-install.md`), sandbox Salesforce, Cardcom test terminal. Automated: PHPUnit

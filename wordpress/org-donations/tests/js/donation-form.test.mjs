@@ -1,5 +1,5 @@
 // node --test wordpress/org-donations/tests/js/donation-form.test.mjs — checks the pure helpers of assets/donation-form.js (estimate, Israeli ID, phone)
-// and assets/donor-portal.js (amount payload).
+// and assets/donor-portal.js (no amount controls).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -54,12 +54,9 @@ const portalSrc = readFileSync(new URL('../../assets/donor-portal.js', import.me
 const pwin = {};
 vm.runInNewContext(portalSrc, { window: pwin, document: { getElementById: () => null } });
 
-test('portal amountPayload: only the prayers the pledge charges', () => {
-  const { amountPayload } = pwin.OrgDonPortalUtil;
-  assert.deepEqual({ ...amountPayload('TwiceDaily', false, '3', '5') }, { shacharitAmount: '3', minchaAmount: '5' });
-  assert.deepEqual({ ...amountPayload('TwiceDaily', true, '4', undefined) }, { shacharitAmount: '4', minchaAmount: '4' }, 'אותו סכום');
-  assert.deepEqual({ ...amountPayload('OnceDaily', false, '2', '9') }, { shacharitAmount: '2' });
-  assert.deepEqual({ ...amountPayload('MinchaOnly', true, undefined, '6.5') }, { minchaAmount: '6.5' });
+test('portal: no amount change controls (N130)', () => {
+  assert.equal(pwin.OrgDonPortalUtil.amountPayload, undefined);
+  assert.ok(!/org_portal_amount|post\('amount'|amount-form|_preset/.test(portalSrc));
 });
 
 test('portal: no stop-charges code left', () => {
