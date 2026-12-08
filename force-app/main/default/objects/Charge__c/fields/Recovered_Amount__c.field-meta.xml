@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Recovered_Amount__c</fullName>
+    <description>ATA-16: the part of Amount__c that collects earlier declined charges of the pledge (Amount__c = slot amount + this).</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Part of the amount that collects earlier declined charges</inlineHelpText>
+    <label>Recovered Amount</label>
+    <precision>10</precision>
+    <required>false</required>
+    <scale>2</scale>
+    <type>Currency</type>
+</CustomField>

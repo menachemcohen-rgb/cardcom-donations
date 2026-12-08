@@ -19,6 +19,13 @@ def donor_msg(body):
       '<p style="font-size:13px;color:#555">הקישורים אישיים וקבועים, ואין צורך בסיסמה – שמרו את המייל ואל תעבירו אותו לאחרים.</p>'
       '<p>להפסקת ההוראה או לשאלות: '+esc(PHONE)+' · '+esc(CEMAIL)+'</p>'
       '<p>בתודה,<br>'+esc(signature())+'</p></div>')
+def donor_msg_card_only(body):
+    return ('<div dir="rtl" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#222;max-width:600px">'
+      '<p>'+esc('ישראל')+' שלום,</p>'+body+'<p><strong>רוצה לעדכן את כרטיס האשראי?</strong></p>'
+      '<p><a href="'+esc(CARD)+'" style="background:#1d4ed8;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">החלפת כרטיס אשראי</a></p>'
+      '<p style="font-size:13px;color:#555">הקישור אישי וקבוע, ואין צורך בסיסמה – שמרו את המייל ואל תעבירו אותו לאחרים.</p>'
+      '<p>לשינוי סכום התרומה, להפסקת ההוראה או לכל שאלה: '+esc(PHONE)+' · '+esc(CEMAIL)+'</p>'
+      '<p>בתודה,<br>'+esc(signature())+'</p></div>')
 def wrap(b): return '<div dir="rtl" style="font-family:Arial,sans-serif"><p>שלום,</p>'+b+'</div>'
 def table(h,rows): return '<table border="1" cellpadding="4" style="border-collapse:collapse"><tr>'+''.join('<th>'+esc(x)+'</th>' for x in h)+'</tr>'+rows+'</table>'
 def tr(*c): return '<tr>'+''.join('<td>'+x+'</td>' for x in c)+'</tr>'
@@ -27,7 +34,7 @@ def link(rid,name): return '<a href="'+SF+'/'+rid+'">'+esc(name)+'</a>'
 donor=[]; staff=[]
 donor.append(('ברוכים הבאים – כשהוראה נקלטה','DonorEmailService.sendWelcome','התורם',
   'הוראת התרומה היומית שלך ל'+ORG+' נקלטה',
-  donor_msg('<p>תודה! הוראת התרומה היומית שלך נקלטה ותחל לפעול במועד החיוב הקרוב.</p><p><b>פרטי ההוראה:</b> '+esc(FREQ)+' · '+esc(AMTS)+'</p>'
+  donor_msg_card_only('<p>תודה! הוראת התרומה היומית שלך נקלטה ותחל לפעול במועד החיוב הקרוב.</p><p><b>פרטי ההוראה:</b> '+esc(FREQ)+' · '+esc(AMTS)+'</p>'
    '<p>בשבת ובחג אין חיובים: הם מחויבים מראש בערב שבת או ערב חג, יחד עם תפילת המנחה.</p>'
    '<p>פעם בחודש נשלח אליך סיכום של התרומות. קבלה לפי סעיף 46 תישלח אליך במייל נפרד.</p>')))
 donor.append(('סיכום חודשי – ב-2 לחודש','DonorEmailService.sendMonthlySummaries','התורם',

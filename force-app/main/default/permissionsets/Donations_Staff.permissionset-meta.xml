@@ -3,7 +3,22 @@
     <description>Fundraising staff (B2.7): read-only on pledges and charges, can clear donor review flags. No Israeli ID, no tokens, no stop.</description>
     <fieldPermissions>
         <editable>false</editable>
+        <field>Charge__c.Added_To_Outstanding__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>Charge__c.Cardcom_Terminal__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Charge__c.Recovered_Amount__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Charge__c.Recovered_By__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
@@ -219,6 +234,11 @@
     <fieldPermissions>
         <editable>false</editable>
         <field>Opportunity.Last_Failure_Error__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Opportunity.Outstanding_Amount__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

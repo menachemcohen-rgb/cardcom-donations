@@ -20,6 +20,7 @@ public without sharing class ChargeQueueable implements Queueable, Database.Allo
         Pledge__c,
         Contact__c,
         Amount__c,
+        Recovered_Amount__c,
         Scheduled_Date__c,
         Run_Date__c,
         Slot__c,
@@ -40,6 +41,13 @@ public without sharing class ChargeQueueable implements Queueable, Database.Allo
     List<ChargeOutcomeHandler.Result> results = new List<ChargeOutcomeHandler.Result>();
     Map<Id, String> last4ByPledge = new Map<Id, String>();
     Long started = System.currentTimeMillis();
+    // ATA-16: declined charges are added to the first attempt per pledge sent in this link
+    Set<Id> pledgeIds = new Set<Id>();
+    for (Charge__c c : charges)
+      pledgeIds.add(c.Pledge__c);
+    Map<Id, Decimal> owed = OutstandingService.outstanding(pledgeIds);
+    Map<Id, Set<String>> unknown = OutstandingService.unknownCarriers(pledgeIds);
+    Set<Id> carried = new Set<Id>();
     for (Charge__c c : charges) {
       if (c.Pledge__r.StageName != MicroPledges.STAGE_ACTIVE) {
         results.add(ChargeOutcomeHandler.stopped(c));
@@ -63,12 +71,15 @@ public without sharing class ChargeQueueable implements Queueable, Database.Allo
           String prevTerminal = c.Cardcom_Terminal__c == null ? terminal : c.Cardcom_Terminal__c;
           Map<String, Object> prev = CardcomService.findSuccessByExternalId(prevTerminal, c.Verify_Attempt_Key__c);
           if (prev != null) {
+            if (c.Recovered_Amount__c != null && c.Recovered_Amount__c > 0)
+              carried.add(c.Pledge__c); // the previous attempt collected the debts (marked by ChargeTrigger)
             results.add(ChargeOutcomeHandler.alreadyCharged(c, prev));
             continue;
           }
         }
         // 2) charge (ExternalUniqTranId = per-attempt key, ExternalUniqUniqTranIdResponse = true)
         c.Cardcom_Terminal__c = terminal; // the terminal this attempt is sent to
+        addOutstanding(c, owed, unknown, carried);
         Map<String, Object> resp = CardcomService.chargeToken(
           terminal,
           c.Pledge__r.Token__c,
@@ -111,6 +122,21 @@ public without sharing class ChargeQueueable implements Queueable, Database.Allo
     }
     if (!Test.isRunningTest())
       ChargeDispatcher.start(); // next link
+  }
+
+  /** Amount__c = slot amount + the pledge's unrecovered declined charges, on one attempt per pledge per link (ATA-16). */
+  @TestVisible
+  static void addOutstanding(Charge__c c, Map<Id, Decimal> owed, Map<Id, Set<String>> unknown, Set<Id> carried) {
+    Decimal slot = OutstandingService.slotAmount(c);
+    Decimal rec = owed.containsKey(c.Pledge__c) ? owed.get(c.Pledge__c) : 0;
+    Set<String> pending = unknown.containsKey(c.Pledge__c) ? unknown.get(c.Pledge__c).clone() : new Set<String>();
+    pending.remove(c.Verify_Attempt_Key__c); // verified just now: not charged
+    if (carried.contains(c.Pledge__c) || !pending.isEmpty() || rec <= 0)
+      rec = 0;
+    else
+      carried.add(c.Pledge__c);
+    c.Amount__c = slot + rec;
+    c.Recovered_Amount__c = rec > 0 ? rec : null;
   }
 
   /**

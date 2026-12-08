@@ -234,6 +234,10 @@
             </layoutItems>
             <layoutItems>
                 <behavior>Readonly</behavior>
+                <field>Outstanding_Amount__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
                 <field>Failure_Alert_Sent_At__c</field>
             </layoutItems>
             <layoutItems>
