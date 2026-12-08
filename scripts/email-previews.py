@@ -11,15 +11,7 @@ AMT='https://ato770.com/donor/?a=amount&t=eyJwIjoiMDA2V2wwMDAwMEFiQ2RFIiwiYSI6Im
 FREQ='שחרית ומנחה'; AMTS='שחרית 3.00 ₪ · מנחה 5.00 ₪'
 def signature():
     return SIGNER if ORG in SIGNER else SIGNER+', '+ORG
-def donor_msg(body):
-    return ('<div dir="rtl" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#222;max-width:600px">'
-      '<p>'+esc('ישראל')+' שלום,</p>'+body+'<p><strong>רוצה לעדכן את ההוראה?</strong></p>'
-      '<p><a href="'+esc(CARD)+'" style="background:#1d4ed8;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">החלפת כרטיס אשראי</a>'
-      ' &nbsp; <a href="'+esc(AMT)+'" style="background:#0f766e;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">שינוי סכום ההוראה</a></p>'
-      '<p style="font-size:13px;color:#555">הקישורים אישיים וקבועים, ואין צורך בסיסמה – שמרו את המייל ואל תעבירו אותו לאחרים.</p>'
-      '<p>להפסקת ההוראה או לשאלות: '+esc(PHONE)+' · '+esc(CEMAIL)+'</p>'
-      '<p>בתודה,<br>'+esc(signature())+'</p></div>')
-def donor_msg_card_only(body):
+def donor_msg(body):   # N130: card link only; the amount is changed through the office
     return ('<div dir="rtl" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#222;max-width:600px">'
       '<p>'+esc('ישראל')+' שלום,</p>'+body+'<p><strong>רוצה לעדכן את כרטיס האשראי?</strong></p>'
       '<p><a href="'+esc(CARD)+'" style="background:#1d4ed8;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">החלפת כרטיס אשראי</a></p>'
@@ -34,7 +26,7 @@ def link(rid,name): return '<a href="'+SF+'/'+rid+'">'+esc(name)+'</a>'
 donor=[]; staff=[]
 donor.append(('ברוכים הבאים – כשהוראה נקלטה','DonorEmailService.sendWelcome','התורם',
   'הוראת התרומה היומית שלך ל'+ORG+' נקלטה',
-  donor_msg_card_only('<p>תודה! הוראת התרומה היומית שלך נקלטה ותחל לפעול במועד החיוב הקרוב.</p><p><b>פרטי ההוראה:</b> '+esc(FREQ)+' · '+esc(AMTS)+'</p>'
+  donor_msg('<p>תודה! הוראת התרומה היומית שלך נקלטה ותחל לפעול במועד החיוב הקרוב.</p><p><b>פרטי ההוראה:</b> '+esc(FREQ)+' · '+esc(AMTS)+'</p>'
    '<p>בשבת ובחג אין חיובים: הם מחויבים מראש בערב שבת או ערב חג, יחד עם תפילת המנחה.</p>'
    '<p>פעם בחודש נשלח אליך סיכום של התרומות. קבלה לפי סעיף 46 תישלח אליך במייל נפרד.</p>')))
 donor.append(('סיכום חודשי – ב-2 לחודש','DonorEmailService.sendMonthlySummaries','התורם',

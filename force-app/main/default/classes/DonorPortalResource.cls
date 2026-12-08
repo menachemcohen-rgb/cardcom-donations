@@ -68,6 +68,9 @@ global without sharing class DonorPortalResource {
    * Both links go to the same donor; the action in the token only picks the tab that opens first (N92).
    */
   static Set<String> BOTH = new Set<String>{ 'card', 'amount' };
+  /** N130 (client, 8.12.2026): donors don't change the amount themselves; the office does it in Salesforce. */
+  @TestVisible
+  static Boolean AMOUNT_CHANGE_ENABLED = false;
 
   static Map<String, Object> context(String token, String ip, String verifyCode) {
     Opportunity p = DonorLinkToken.verify(token, BOTH, ip);
@@ -127,6 +130,8 @@ global without sharing class DonorPortalResource {
    */
   static Map<String, Object> amount(String token, String ip, Map<String, Object> body) {
     Opportunity p = DonorLinkToken.verify(token, BOTH, ip);
+    if (!AMOUNT_CHANGE_ENABLED)
+      throw err(400, 'AMOUNT_CHANGE_DISABLED'); // N130: amount changes go through the office only
     Boolean legacy = !body.containsKey('shacharitAmount') && !body.containsKey('minchaAmount') && body.get('amount') != null;
     Boolean hasSh = MicroPledges.hasSlot(p.Frequency__c, MicroPledges.SLOT_SHACHARIT);
     Boolean hasMi = MicroPledges.hasSlot(p.Frequency__c, MicroPledges.SLOT_MINCHA);
@@ -175,7 +180,11 @@ global without sharing class DonorPortalResource {
     String terminal = CardcomService.terminalKey(rawTerminal); // D39: 'Secondary' = the donor's new card is a Diners card
     if (terminal == CardcomService.SECONDARY && !CardcomService.hasSecondary())
       throw err(400, 'TERMINAL_NOT_CONFIGURED');
-    Decimal newAmount = rawAmount == null || String.isBlank(String.valueOf(rawAmount)) ? null : validAmount(rawAmount);
+    Decimal newAmount = !AMOUNT_CHANGE_ENABLED ||
+      rawAmount == null ||
+      String.isBlank(String.valueOf(rawAmount))
+      ? null // N130: an amount sent with a card replacement is ignored
+      : validAmount(rawAmount);
     if (newAmount == p.Charge_Amount__c)
       newAmount = null; // unchanged
     Integer today = [SELECT COUNT() FROM Card_Change_Request__c WHERE Pledge__c = :p.Id AND CreatedDate = TODAY];

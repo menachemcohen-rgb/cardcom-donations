@@ -45,10 +45,35 @@ private class DonorEmailServiceTest {
 
   @IsTest
   static void welcomeDefaultHasOnlyTheCardLink() {
-    String html = DonorEmailService.frameCardOnly('<p>x</p>');
+    String html = DonorEmailService.frame('<p>x</p>');
     Assert.isTrue(html.contains('{{CardLink}}'));
     Assert.isFalse(html.contains('{{AmountLink}}'));
     Assert.isTrue(html.contains('לשינוי סכום התרומה, להפסקת ההוראה או לכל שאלה: {{ContactPhone}}{{ContactEmailPart}}'));
+  }
+
+  @IsTest
+  static void noDonorTemplateOffersAnAmountChange() {
+    // N130: the amount is changed only through the office
+    List<EmailTemplate> ts = [
+      SELECT DeveloperName, HtmlValue
+      FROM EmailTemplate
+      WHERE
+        DeveloperName IN (
+          'Donor_Welcome',
+          'Donor_Monthly_Summary',
+          'Donor_Payment_Failed',
+          'Donor_Payment_Failed_Reminder',
+          'Donor_Charge_Thanks'
+        )
+    ];
+    Assert.areEqual(5, ts.size(), 'the five donor templates');
+    for (EmailTemplate t : ts) {
+      String body = t.HtmlValue.substringAfter('-->'); // the admins' field list may mention {{AmountLink}}
+      Assert.isFalse(body.contains('{{AmountLink}}'), t.DeveloperName);
+      Assert.isFalse(body.contains('שינוי סכום ההוראה'), t.DeveloperName);
+      Assert.isTrue(body.contains('{{CardLink}}'), t.DeveloperName);
+      Assert.isTrue(body.contains('לשינוי סכום התרומה'), t.DeveloperName);
+    }
   }
 
   @IsTest

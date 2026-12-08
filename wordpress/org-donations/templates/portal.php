@@ -24,34 +24,7 @@
       <div><span class="orgdon-k">כרטיס:</span> <span data-role="card"></span></div>
     </div>
 
-    <nav class="orgdon-tabs" role="tablist" aria-label="פעולות">
-      <button type="button" role="tab" id="orgdon-tab-amount" aria-controls="orgdon-panel-amount" data-tab="amount">שינוי סכום</button>
-      <button type="button" role="tab" id="orgdon-tab-card" aria-controls="orgdon-panel-card" data-tab="card">החלפת כרטיס</button>
-    </nav>
-
-    <section id="orgdon-panel-amount" role="tabpanel" aria-labelledby="orgdon-tab-amount" data-panel="amount" hidden>
-      <form class="orgdon-amount-form" novalidate>
-<?php foreach (['shacharit' => 'סכום חדש לשחרית', 'mincha' => 'סכום חדש למנחה'] as $prayer => $legend): ?>
-        <fieldset class="orgdon-row" data-prayer="<?= esc_attr($prayer) ?>" hidden>
-          <legend><?= esc_html($legend) ?></legend>
-          <div class="orgdon-chips" data-role="<?= esc_attr($prayer) ?>-presets"></div>
-          <div class="orgdon-row" data-role="<?= esc_attr($prayer) ?>-other-wrap" hidden>
-            <label for="orgdon-<?= esc_attr($prayer) ?>-other">סכום (₪)</label>
-            <input id="orgdon-<?= esc_attr($prayer) ?>-other" name="<?= esc_attr($prayer) ?>_other" type="number" inputmode="decimal" step="0.5">
-          </div>
-          <div class="orgdon-err" data-role="<?= esc_attr($prayer) ?>-err" role="alert" aria-live="assertive"></div>
-        </fieldset>
-<?php if ($prayer === 'shacharit'): ?>
-        <div class="orgdon-row orgdon-same" data-role="same-amount" hidden>
-          <label><input type="checkbox" name="same_amount" value="1"> <span>אותו סכום בשחרית ובמנחה</span></label>
-        </div>
-<?php endif; endforeach; ?>
-        <p class="orgdon-note">הסכום החדש יחול מהחיוב הבא.</p>
-        <button type="submit" class="orgdon-btn">עדכון סכום</button>
-      </form>
-    </section>
-
-    <section id="orgdon-panel-card" role="tabpanel" aria-labelledby="orgdon-tab-card" data-panel="card" hidden>
+    <section id="orgdon-panel-card" data-panel="card">
       <p>אפשר להחליף את הכרטיס שממנו נגבית התרומה. הכרטיס הקודם יישאר בתוקף עד שהחדש יישמר.</p>
       <div class="orgdon-row orgdon-diners" data-role="card-diners-wrap" hidden>
         <label><input type="checkbox" data-role="card-diners" value="1"> <span>הכרטיס החדש הוא דיינרס (Diners)</span></label>

@@ -17,8 +17,6 @@ final class PortalAjaxTest extends TestCase
                 return ['code' => 200, 'body' => json_encode(['lowProfileId' => 'lp-card-0000000009', 'url' => 'https://secure.cardcom.solutions/EA/x', 'expiresAt' => 'x'])];
             if (str_ends_with($url, '/donor/card/status'))
                 return ['code' => 200, 'body' => json_encode(['status' => 'Completed', 'last4' => '1234', 'amount' => 7, 'shacharitAmount' => 7, 'minchaAmount' => 5])];
-            if (str_ends_with($url, '/donor/amount'))
-                return ['code' => 200, 'body' => json_encode(['ok' => true, 'changed' => true, 'shacharitAmount' => 4, 'minchaAmount' => 6.5, 'amount' => 4])];
             return ['code' => 404, 'body' => '{}'];
         };
         $_SERVER['REMOTE_ADDR'] = '203.0.113.' . random_int(1, 250);
@@ -47,48 +45,19 @@ final class PortalAjaxTest extends TestCase
         $this->assertSame(5.0, $r->data['minchaAmount']);
     }
 
-    public function testAmountForwardsOnlyTheGivenPrayers(): void
+    public function testAmountChangeIsGone(): void
     {
-        $r = $this->call('ajax_amount', ['shacharitAmount' => '4', 'minchaAmount' => '6,5']);
-        $this->assertTrue($r->ok);
-        $this->assertStringEndsWith('/donor/amount', $GLOBALS['orgdon_test_http'][0]);
-        $sent = $GLOBALS['orgdon_test_sent'][0];
-        $this->assertSame(['token', 'shacharitAmount', 'minchaAmount', 'clientIp'], array_keys($sent));
-        $this->assertEquals(4, $sent['shacharitAmount']);
-        $this->assertEquals(6.5, $sent['minchaAmount']);
-        $this->assertSame('הסכום עודכן: שחרית 4.00 ₪, מנחה 6.50 ₪, החל מהחיוב הבא. תודה!', $r->data['message']);
-        $this->assertSame(4.0, $r->data['shacharitAmount']);
-        $this->assertSame(6.5, $r->data['minchaAmount']);
-
-        $GLOBALS['orgdon_test_sent'] = [];
-        $GLOBALS['orgdon_test_http_reply'] = function ($u, $args) {
-            $GLOBALS['orgdon_test_sent'][] = json_decode($args['body'], true);
-            return ['code' => 200, 'body' => json_encode(['ok' => true, 'changed' => true, 'shacharitAmount' => null, 'minchaAmount' => 3, 'amount' => 3])];
-        };
-        $r = $this->call('ajax_amount', ['minchaAmount' => '3']);
-        $this->assertArrayNotHasKey('shacharitAmount', $GLOBALS['orgdon_test_sent'][0], 'omitted when not included');
-        $this->assertSame('הסכום עודכן: מנחה 3.00 ₪, החל מהחיוב הבא. תודה!', $r->data['message']);
-    }
-
-    public function testAmountUnchanged(): void
-    {
-        $GLOBALS['orgdon_test_http_reply'] = fn($u, $a) => ['code' => 200, 'body' => json_encode(['ok' => true, 'changed' => false, 'shacharitAmount' => 3, 'minchaAmount' => null, 'amount' => 3])];
-        $r = $this->call('ajax_amount', ['shacharitAmount' => '3']);
-        $this->assertSame('הסכומים לא השתנו.', $r->data['message']);
-    }
-
-    public function testAmountBadInputNeverReachesSalesforce(): void
-    {
-        $this->assertSame(422, $this->call('ajax_amount', ['shacharitAmount' => '7.123'])->status);
-        $this->assertSame(422, $this->call('ajax_amount', [])->status, 'no amount at all');
-        $this->assertSame(422, $this->call('ajax_amount', ['amount' => '5'])->status, 'the old single amount is not accepted');
-        $this->assertSame([], $GLOBALS['orgdon_test_http']);
-    }
-
-    public function testAmountOutOfRangeFromSalesforce(): void
-    {
-        $GLOBALS['orgdon_test_http_reply'] = fn($u, $a) => ['code' => 400, 'body' => json_encode(['error' => 'AMOUNT_RANGE'])];
-        $this->assertSame(422, $this->call('ajax_amount', ['minchaAmount' => '999'])->status);
+        // N130: the amount is changed only through the office
+        $this->assertFalse(method_exists(Org_Portal::class, 'ajax_amount'));
+        $src = file_get_contents(dirname(__DIR__, 2) . '/includes/class-org-portal.php')
+             . file_get_contents(dirname(__DIR__, 2) . '/templates/portal.php')
+             . file_get_contents(dirname(__DIR__, 2) . '/assets/donor-portal.js');
+        $this->assertStringNotContainsString('/donor/amount', $src);
+        $this->assertStringNotContainsString('data-tab="amount"', $src);
+        $this->assertStringNotContainsString('עדכון סכום', $src);
+        $this->assertStringNotContainsString('orgdon-amount-form', $src);
+        $this->assertStringNotContainsString("post('amount'", $src);
+        $this->assertStringContainsString('לשינוי סכום התרומה', Org_Portal::portal_contact_line());
     }
 
     public function testContextMapsFrequencyAndAmounts(): void
@@ -117,7 +86,7 @@ final class PortalAjaxTest extends TestCase
              . file_get_contents(dirname(__DIR__, 2) . '/templates/portal.php')
              . file_get_contents(dirname(__DIR__, 2) . '/assets/donor-portal.js');
         $this->assertStringNotContainsString('/donor/stop', $src);
-        $this->assertStringNotContainsString('הפסקת', $src);
+        $this->assertStringNotContainsString('הפסקת חיובים', $src);   // the footer says to call the office to stop
         $this->assertStringNotContainsString("'stop'", $src);
     }
 }
