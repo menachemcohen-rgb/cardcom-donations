@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Outstanding_Amount__c</fullName>
+    <defaultValue>0</defaultValue>
+    <description>ATA-16: sum of declined charges (Card_Declined / Card_Dead, final) not yet collected. Added to the next charge of the pledge in one transaction. Apex rollup; 0 when the pledge is not Active.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Declined charges not collected yet; added to the next charge</inlineHelpText>
+    <label>Outstanding Amount</label>
+    <precision>10</precision>
+    <required>false</required>
+    <scale>2</scale>
+    <type>Currency</type>
+</CustomField>
