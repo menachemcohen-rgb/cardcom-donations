@@ -40,7 +40,7 @@ public without sharing class DonorEmailService {
     List<Messaging.SingleEmailMessage> msgs = new List<Messaging.SingleEmailMessage>();
     List<Opportunity> withMsg = new List<Opportunity>();
     for (Opportunity p : todo) {
-      Messaging.SingleEmailMessage m = message(p, 'Donor_Welcome', WELCOME_SUBJECT, frame(WELCOME_BODY), null);
+      Messaging.SingleEmailMessage m = message(p, 'Donor_Welcome', WELCOME_SUBJECT, frameCardOnly(WELCOME_BODY), null);
       if (m != null) {
         msgs.add(m);
         withMsg.add(p);
@@ -168,6 +168,19 @@ public without sharing class DonorEmailService {
       ' &nbsp; <a href="{{AmountLink}}" style="background:#0f766e;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">שינוי סכום ההוראה</a></p>' +
       '<p style="font-size:13px;color:#555">הקישורים אישיים וקבועים, ואין צורך בסיסמה – שמרו את המייל ואל תעבירו אותו לאחרים.</p>' +
       '<p>להפסקת ההוראה או לשאלות: {{ContactPhone}}{{ContactEmailPart}}</p>' +
+      '<p>בתודה,<br>{{Signature}}</p></div>';
+  }
+
+  /** Welcome email default: only the card link; amount changes go through the office (client, 2026-12-08). */
+  @TestVisible
+  static String frameCardOnly(String body) {
+    return '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#222;max-width:600px">' +
+      '<p>{{FirstName}} שלום,</p>' +
+      body +
+      '<p><strong>רוצה לעדכן את כרטיס האשראי?</strong></p>' +
+      '<p><a href="{{CardLink}}" style="background:#1d4ed8;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">החלפת כרטיס אשראי</a></p>' +
+      '<p style="font-size:13px;color:#555">הקישור אישי וקבוע, ואין צורך בסיסמה – שמרו את המייל ואל תעבירו אותו לאחרים.</p>' +
+      '<p>לשינוי סכום התרומה, להפסקת ההוראה או לכל שאלה: {{ContactPhone}}{{ContactEmailPart}}</p>' +
       '<p>בתודה,<br>{{Signature}}</p></div>';
   }
 
