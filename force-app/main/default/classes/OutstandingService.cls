@@ -20,7 +20,7 @@ public without sharing class OutstandingService {
     return c.Status__c == 'Failed' &&
       c.Is_Final_Failure__c == true &&
       CATEGORIES.contains(c.Error_Category__c) &&
-      c.Needs_Reconciliation__c != true;
+      c.getPopulatedFieldsAsMap().get('Needs_Reconciliation__c') != true; // not always selected (ChargeQueueable)
   }
 
   /** The slot's own amount: what was charged minus the part that collected earlier debts. */

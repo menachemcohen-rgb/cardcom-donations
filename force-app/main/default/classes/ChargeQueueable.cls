@@ -29,6 +29,7 @@ public without sharing class ChargeQueueable implements Queueable, Database.Allo
         ExternalUniqTranId__c,
         Verify_Attempt_Key__c,
         Status__c,
+        Needs_Reconciliation__c,
         Cardcom_Terminal__c,
         Pledge__r.Cardcom_Terminal__c,
         Pledge__r.StageName,
