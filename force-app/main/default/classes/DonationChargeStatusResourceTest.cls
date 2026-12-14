@@ -38,15 +38,31 @@ private class DonationChargeStatusResourceTest {
     submitted();
     Map<String, Object> declined = CardcomMock.lpChargeSuccess(LP, 'SIGNUPC-x', 3, 55L);
     ((Map<String, Object>) declined.get('TranzactionInfo')).put('ResponseCode', 4);
-    CardcomMock.install().always(PATH, 200, declined);
+    CardcomMock m = CardcomMock.install().always(PATH, 200, declined);
     Test.startTest();
     Map<String, Object> out = ask();
     Test.stopTest();
     Assert.areEqual('Failed', out.get('status'));
-    Opportunity p = [SELECT StageName, Token__c FROM Opportunity WHERE LowProfileId__c = :LP];
-    Assert.areEqual('Pending_Verification', p.StageName);
+    Opportunity p = [SELECT StageName, Token__c, Lp_Processed__c FROM Opportunity WHERE LowProfileId__c = :LP];
+    Assert.areEqual('Verification_Failed', p.StageName, 'a definite failure fails the pledge now, not after 90 minutes');
+    Assert.isTrue(p.Lp_Processed__c);
     Assert.isNull(p.Token__c);
     Assert.areEqual(0, [SELECT COUNT() FROM Charge__c]);
+    // asked again, or a late webhook: answered from Salesforce, no second call to Cardcom
+    Assert.areEqual('Failed', ask().get('status'));
+    Assert.areEqual(1, m.requestsTo(PATH).size());
+  }
+
+  @IsTest
+  static void declinedChargingPageFailsThePledgeNow() {
+    submitted();
+    Map<String, Object> declined = CardcomMock.lpFailed(LP);
+    declined.put('ReturnValue', 'SIGNUPC-x');
+    CardcomMock.install().always(PATH, 200, declined);
+    Test.startTest();
+    Assert.areEqual('Failed', ask().get('status'));
+    Test.stopTest();
+    Assert.areEqual('Verification_Failed', [SELECT StageName FROM Opportunity WHERE LowProfileId__c = :LP].StageName);
   }
 
   @IsTest
@@ -56,6 +72,8 @@ private class DonationChargeStatusResourceTest {
     Test.startTest();
     Assert.areEqual('Failed', ask().get('status'));
     Test.stopTest();
+    // not a charging page (token-only): the usual 6 checks decide, as before
+    Assert.areEqual('Pending_Verification', [SELECT StageName FROM Opportunity WHERE LowProfileId__c = :LP].StageName);
   }
 
   @IsTest

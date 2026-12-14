@@ -2,7 +2,8 @@
  * N131: result of the first charge, asked by the WordPress form right after the donor saved the card.
  * POST /donations/charge-status {lowProfileId, terminal?} → 200 {status, amount?}
  *   Success     the card page charged and Cardcom confirmed a completed charge (TranzactionId > 0, ResponseCode 0)
- *   Failed      Cardcom answered and there is no completed charge (declined, token only on a charging page, unknown page)
+ *   Failed      Cardcom answered and there is no completed charge (declined, token only on a charging page, unknown page).
+ *               On a charging page the pledge goes to Verification_Failed at once (not after 6 checks / 90 minutes).
  *   Pending     the donor is still on the Cardcom page (5117–5119) or Cardcom couldn't be reached: ask again shortly
  *   NotCharged  a token-only card page (Signup_Charge_Enabled__c off or an old plugin): no charge was expected
  * A pledge not processed yet is checked with Cardcom now (GetLpResult) and processed through CardcomLpResultJob.apply, the same
@@ -57,13 +58,34 @@ global without sharing class DonationChargeStatusResource {
     if (code >= 5117 && code <= 5119)
       return result(PENDING, null);
     CardcomLpResultJob.apply(new Map<String, Map<String, Object>>{ lp => r }, new Map<String, String>{ lp => t }, new Set<String>());
-    if (code == 0 && CardcomService.isChargeLp(r)) {
-      CardcomService.SignupCharge sc = CardcomService.signupChargeFrom(r);
-      return sc != null ? result(SUCCESS, sc.amount) : result(FAILED, null);
+    if (CardcomService.isChargeLp(r)) {
+      CardcomService.SignupCharge sc = code == 0 ? CardcomService.signupChargeFrom(r) : null;
+      if (sc != null)
+        return result(SUCCESS, sc.amount);
+      failNow(lp); // a charging page that Cardcom answered without a completed charge: no reason to wait 6 checks
+      return result(FAILED, null);
     }
     if (code == 0 && CardcomService.cardFrom(r) != null)
       return result(NOT_CHARGED, null);
     return result(FAILED, null);
+  }
+
+  /**
+   * Definite failure of the first charge: the pledge goes to Verification_Failed now (Lp_Processed__c = true, so the webhook,
+   * the sweeper and later status checks leave it alone). Only a pledge still pending; runs after the GetLpResult callout.
+   */
+  static void failNow(String lp) {
+    String pledgeType = MicroPledges.TYPE, pending = MicroPledges.STAGE_PENDING;
+    List<Opportunity> ps = [
+      SELECT Id
+      FROM Opportunity
+      WHERE LowProfileId__c = :lp AND Type = :pledgeType AND StageName = :pending
+      LIMIT 1
+      FOR UPDATE
+    ];
+    if (ps.isEmpty())
+      return;
+    update new Opportunity(Id = ps[0].Id, StageName = MicroPledges.STAGE_VERIFICATION_FAILED, Lp_Processed__c = true);
   }
 
   static Map<String, Object> fromSalesforce(Opportunity p) {
