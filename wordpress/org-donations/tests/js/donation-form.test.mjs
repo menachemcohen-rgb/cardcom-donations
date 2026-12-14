@@ -180,7 +180,7 @@ test('the Israeli ID is optional on the form', () => {
   assert.match(tpl, /<label for="od-id">תעודת זהות<\/label>/);
   assert.doesNotMatch(tpl, /name="tax_id"[^>]*required/);
   assert.match(tpl, /קראתי ואני מסכים\/ה ל/);
-  assert.match(tpl, /עם שמירת הכרטיס יבוצע החיוב הראשון בסכום שבחרת\./, 'N131: the first charge is made when the card is saved');
+  assert.match(tpl, /עם שמירת הכרטיס יבוצע החיוב הראשון בסכום שבחרת\./, 'N132: the first charge is made when the card is saved');
   assert.doesNotMatch(tpl, /לא יתבצע חיוב עכשיו/);
 });
 
@@ -201,7 +201,7 @@ test('the monthly estimate is not shown on the form', () => {
   assert.match(src, /if \(!el\) return;/, 'estimate() is a no-op without the element');
 });
 
-test('N131: amount changed while the card page is open: the page is closed, the next one charges the new amount', async (t) => {
+test('N132: amount changed while the card page is open: the page is closed, the next one charges the new amount', async (t) => {
   const { dom, lpPosts, flush } = await runForm(t);
   assert.equal(lpPosts().length, 1);
   assert.equal(dom.nodes['orgdon-iframe'].src, 'https://cardcom/1');
@@ -217,11 +217,11 @@ test('N131: amount changed while the card page is open: the page is closed, the 
   assert.equal(dom.nodes['orgdon-iframe'].src, 'https://cardcom/2');
 });
 
-// --- N131: result of the first charge right after the card is saved ---
+// --- N132: result of the first charge right after the card is saved ---
 const modalOf = (body) => body.children[body.children.length - 1];
 const modalTexts = (back) => back.children[0].children.map((c) => c.textContent);
 
-test('N131: charge went through: thank-you with the amount, one status check', async (t) => {
+test('N132: charge went through: thank-you with the amount, one status check', async (t) => {
   const { dom, win, posts, flush, body } = await runForm(t, { charged: true });
   win.submitReply = { success: true, data: { message: 'תודה! הוראת התרומה התקבלה.' } };
   win.statusReplies = [{ success: true, data: { status: 'Success', message: 'החיוב הראשון בסך 3.00 ₪ עבר בהצלחה. תודה! הוראת התרומה נקלטה.' } }];
@@ -234,7 +234,7 @@ test('N131: charge went through: thank-you with the amount, one status check', a
   assert.deepEqual(modalTexts(modalOf(body)).slice(0, 2), ['תודה רבה!', 'החיוב הראשון בסך 3.00 ₪ עבר בהצלחה. תודה! הוראת התרומה נקלטה.']);
 });
 
-test('N131: delayed approval, then declined: "החיוב לא עבר בהצלחה" popup and a new card page', async (t) => {
+test('N132: delayed approval, then declined: "החיוב לא עבר בהצלחה" popup and a new card page', async (t) => {
   const { dom, win, posts, lpPosts, flush, body } = await runForm(t, { charged: true });
   win.submitReply = { success: true, data: { message: 'תודה! הוראת התרומה התקבלה.' } };
   win.statusReplies = [
@@ -254,7 +254,7 @@ test('N131: delayed approval, then declined: "החיוב לא עבר בהצלח�
   assert.equal(dom.nodes['orgdon-iframe'].src, 'https://cardcom/2');
 });
 
-test('N131: the charging card page reports a failure: the same popup, no submission', async (t) => {
+test('N132: the charging card page reports a failure: the same popup, no submission', async (t) => {
   const { dom, win, posts, lpPosts, flush, body } = await runForm(t, { charged: true });
   win.onMsg({ origin: 'https://www.example.org.il', source: dom.nodes['orgdon-iframe'].contentWindow, data: { type: 'orgdon-cardcom', status: 'fail' } });
   await flush();

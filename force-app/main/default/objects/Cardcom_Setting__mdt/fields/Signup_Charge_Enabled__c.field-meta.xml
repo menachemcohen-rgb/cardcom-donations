@@ -2,7 +2,7 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Signup_Charge_Enabled__c</fullName>
     <defaultValue>false</defaultValue>
-    <description>N131: true → the signup card page charges one regular charge now (LowProfile ChargeAndCreateToken) when WordPress sends chargeAmount; the pledge becomes Active only after that charge is completed. false → CreateTokenOnly (no charge).</description>
+    <description>N132: true → the signup card page charges one regular charge now (LowProfile ChargeAndCreateToken) when WordPress sends chargeAmount; the pledge becomes Active only after that charge is completed. false → CreateTokenOnly (no charge).</description>
     <fieldManageability>DeveloperControlled</fieldManageability>
     <label>Signup Charge Enabled</label>
     <type>Checkbox</type>

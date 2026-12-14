@@ -6,7 +6,7 @@
  * change's, else the pledge's, else the one named on the webhook URL, else the primary. For a signup none of these is trusted:
  * when the answer is neither a token nor "donor still on the page", the other terminal is asked too. The terminal that returned
  * the token is stored on the pledge.
- * N131 (first charge at signup): for a card page opened with ChargeAndCreateToken the token is stored, and the pledge can become
+ * N132 (first charge at signup): for a card page opened with ChargeAndCreateToken the token is stored, and the pledge can become
  * Active, only when GetLpResult shows a completed charge (CardcomService.signupChargeFrom). That charge is recorded as one Success
  * Charge__c with attempt key PLG-{pledgeId}-SIGNUP-A1 (unique: webhook retries, the sweeper and the status page can't add a second
  * one). The scheduled charges are planned as usual (no skip).
@@ -97,7 +97,7 @@ public without sharing class CardcomLpResultJob implements Queueable, Database.A
   }
 
   /**
-   * Steps 2–3 for GetLpResult answers already fetched (no callouts here). Also used by DonationChargeStatusResource (N131), which
+   * Steps 2–3 for GetLpResult answers already fetched (no callouts here). Also used by DonationChargeStatusResource (N132), which
    * fetches one answer right after the donor saved the card. Idempotent like the job.
    * @param terminalOf LowProfileId → terminal that gave the answer; cardChange: LowProfileIds of card-change requests.
    */
@@ -135,7 +135,7 @@ public without sharing class CardcomLpResultJob implements Queueable, Database.A
       if (d != null && CardcomService.isChargeLp(r)) {
         sc = CardcomService.signupChargeFrom(r);
         if (sc == null)
-          d = null; // a token without a completed charge is not a verified signup (N131)
+          d = null; // a token without a completed charge is not a verified signup (N132)
       }
       Opportunity ex = existing.get(lp.toLowerCase());
       Opportunity p = ex == null ? MicroPledges.newPending(lp) : new Opportunity(Id = ex.Id);
@@ -204,7 +204,7 @@ public without sharing class CardcomLpResultJob implements Queueable, Database.A
   }
 
   /**
-   * N131: one Success Charge__c per completed signup charge. Attempt_Key__c is unique, so a second processing of the same
+   * N132: one Success Charge__c per completed signup charge. Attempt_Key__c is unique, so a second processing of the same
    * LowProfileId can't create another one. Contact__c and the slot are completed on activation (PledgeActivationService).
    */
   static void insertSignupCharges(Map<String, CardcomService.SignupCharge> charges, Map<String, Opportunity> pledgeOfLp) {
