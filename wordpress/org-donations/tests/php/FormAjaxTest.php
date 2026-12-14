@@ -203,6 +203,49 @@ final class FormAjaxTest extends TestCase
         $this->assertCount(2, $sent);
     }
 
+    /** N131: the card page charges one regular charge: Shacharit's amount, or Mincha's for "רק מנחה". */
+    public function testCardSessionCarriesTheFirstChargeAmount(): void
+    {
+        $sent = [];
+        $reply = $GLOBALS['orgdon_test_http_reply'];
+        $GLOBALS['orgdon_test_http_reply'] = function ($url, $args) use (&$sent, $reply) {
+            $sent[] = json_decode($args['body'], true);
+            return $reply($url, $args);
+        };
+        $this->assertTrue($this->call('ajax_lp', $this->form(['shacharit_amount' => '3.50']))->ok);
+        $this->assertEquals(3.5, $sent[0]['chargeAmount']);
+        $this->assertTrue($this->call('ajax_lp', $this->form(['frequency' => 'TwiceDaily', 'shacharit_amount' => '5', 'mincha_amount' => '2']))->ok);
+        $this->assertEquals(5, $sent[1]['chargeAmount'], 'both prayers: the Shacharit amount');
+        $this->assertTrue($this->call('ajax_lp', $this->form(['frequency' => 'MinchaOnly', 'shacharit_amount' => '', 'mincha_amount' => '4']))->ok);
+        $this->assertEquals(4, $sent[2]['chargeAmount'], 'Mincha only: the Mincha amount');
+    }
+
+    /** N131: the form asks for the result of the first charge; each Salesforce answer becomes a status and the message to show. */
+    public function testChargeStatusMessages(): void
+    {
+        $answers = [
+            [200, ['status' => 'Success', 'amount' => 3.5], 'Success', 'החיוב הראשון בסך 3.50 ₪ עבר בהצלחה. תודה! הוראת התרומה נקלטה.'],
+            [200, ['status' => 'Failed'], 'Failed', 'החיוב לא עבר בהצלחה. ניתן לנסות שוב עם אותו כרטיס או עם כרטיס אחר.'],
+            [200, ['status' => 'Pending'], 'Pending', Org_Form::MSG_CHARGE_PENDING],
+            [200, ['status' => 'NotCharged'], 'NotCharged', Org_Form::MSG_THANKS],
+            [500, ['error' => 'INTERNAL'], 'Pending', Org_Form::MSG_CHARGE_PENDING],
+        ];
+        foreach ($answers as [$code, $body, $status, $message]) {
+            $sent = [];
+            $GLOBALS['orgdon_test_http_reply'] = function ($url, $args) use (&$sent, $code, $body) {
+                $sent[] = [parse_url($url, PHP_URL_PATH), json_decode($args['body'], true)];
+                return ['code' => $code, 'body' => json_encode($body)];
+            };
+            $r = $this->call('ajax_status', ['lp_id' => self::LP]);
+            $this->assertTrue($r->ok);
+            $this->assertSame($status, $r->data['status']);
+            $this->assertSame($message, $r->data['message']);
+            $this->assertSame('/services/apexrest/donations/charge-status', $sent[0][0]);
+            $this->assertSame(self::LP, $sent[0][1]['lowProfileId']);
+        }
+        $this->assertSame(400, $this->call('ajax_status', ['lp_id' => 'nope'])->status);
+    }
+
     /** Item 7: the ID sent with each card page is kept per LowProfileId and must match the ID in the submitted form. */
     public function testSubmitWithTheSameIdAsTheCardPageIsAccepted(): void
     {

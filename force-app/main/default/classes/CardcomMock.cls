@@ -7,8 +7,7 @@ public class CardcomMock implements HttpCalloutMock {
   public static final String TIMEOUT = 'TIMEOUT';
   /** Throws what the platform throws when the running user can't use the Named/External Credential. */
   public static final String CREDENTIAL_ERROR = 'CREDENTIAL_ERROR';
-  public static final String CREDENTIAL_MESSAGE =
-    'We couldn\'t access the credential(s). You might not have the required permissions, or the external credential "Cardcom_EC" might not exist.';
+  public static final String CREDENTIAL_MESSAGE = 'We couldn\'t access the credential(s). You might not have the required permissions, or the external credential "Cardcom_EC" might not exist.';
   final Map<String, List<Object[]>> queued = new Map<String, List<Object[]>>();
   final Map<String, Object[]> defaults = new Map<String, Object[]>();
   public List<HttpRequest> requests = new List<HttpRequest>();
@@ -96,6 +95,25 @@ public class CardcomMock implements HttpCalloutMock {
       },
       'TranzactionInfo' => null
     };
+  }
+
+  /** N131: ChargeAndCreateToken page with a completed charge (token + TranzactionInfo, ResponseCode 0). */
+  public static Map<String, Object> lpChargeSuccess(String lowProfileId, String returnValue, Decimal amount, Long tranzactionId) {
+    Map<String, Object> m = lpSuccess(lowProfileId, returnValue);
+    m.put('Operation', 'ChargeAndCreateToken');
+    m.put('TranzactionId', tranzactionId);
+    m.put(
+      'TranzactionInfo',
+      new Map<String, Object>{
+        'ResponseCode' => 0,
+        'Description' => '',
+        'TranzactionId' => tranzactionId,
+        'Amount' => amount,
+        'ApprovalNumber' => '0654321',
+        'Last4CardDigitsString' => '4321'
+      }
+    );
+    return m;
   }
 
   public static Map<String, Object> lpPending(String lowProfileId) {

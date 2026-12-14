@@ -16,7 +16,12 @@ final class Org_Form {
     const DONE_TTL = DAY_IN_SECONDS;
     const LP_TAX_TTL = DAY_IN_SECONDS; // the ID number pre-filled on each card page, kept until the form is sent (item 7)
 
-    const MSG_THANKS = 'תודה! הוראת התרומה התקבלה ונמצאת באימות. החיוב הראשון יתבצע במועד החיוב הקרוב.';
+    const MSG_THANKS = 'תודה! הוראת התרומה התקבלה.';
+    // N131: result of the first charge, shown right after the card is saved
+    const MSG_CHARGE_OK = 'החיוב הראשון בסך %s ₪ עבר בהצלחה. תודה! הוראת התרומה נקלטה.';
+    const MSG_CHARGE_FAILED = 'החיוב לא עבר בהצלחה. ניתן לנסות שוב עם אותו כרטיס או עם כרטיס אחר.';
+    const MSG_CHARGE_PENDING = 'הכרטיס נקלט והחיוב עדיין בבדיקה מול חברת האשראי. אישור יישלח אליך במייל.';
+    const RL_STATUS_MAX = 60;   // charge-status checks per window per IP (the form asks every few seconds for up to a minute)
     const MSG_TOO_MANY = 'בוצעו ניסיונות רבים. נסו שוב בעוד מספר דקות.';
     const MSG_RECONFIRM_CARD = 'נא לאשר שוב את פרטי הכרטיס';
 
@@ -28,6 +33,8 @@ final class Org_Form {
         add_action('wp_ajax_nopriv_org_donation_refresh', [self::class, 'ajax_lp']);
         add_action('wp_ajax_org_donation_submit',         [self::class, 'ajax_submit']);
         add_action('wp_ajax_nopriv_org_donation_submit',  [self::class, 'ajax_submit']);
+        add_action('wp_ajax_org_donation_status',         [self::class, 'ajax_status']);
+        add_action('wp_ajax_nopriv_org_donation_status',  [self::class, 'ajax_status']);
     }
 
     public static function min_amount(): float { return (float) Org_Settings::get()['min']; }
@@ -79,16 +86,25 @@ final class Org_Form {
      * @param ?string $taxId the validated ID number from the form (9 digits) or null; pre-filled on the Cardcom page when given.
      * @param string $ownerName the donor's first and last name from the form, pre-filled as the card owner's name.
      */
-    private static function create_lp(string $terminal, ?string $taxId, string $ownerName = ''): array {
+    private static function create_lp(string $terminal, ?string $taxId, string $ownerName = '', ?float $chargeAmount = null): array {
         $r = Org_SF_Client::post('/donations/lowprofile', [
             'purpose' => 'signup',
             'returnUrlBase' => home_url('/cardcom-return/'),
             'terminal' => $terminal,
             'taxId' => $taxId,
             'cardOwnerName' => $ownerName,
+            'chargeAmount' => $chargeAmount,
         ]);
         if ($r['code'] !== 200 || empty($r['body']['url'])) throw new RuntimeException('LP');
         return $r['body'];
+    }
+
+    /**
+     * N131: amount of one regular charge, charged on the card page at signup: Shacharit's amount, or Mincha's for "רק מנחה".
+     * Salesforce charges it only when its Signup_Charge_Enabled__c setting is on, and checks it against min/max again.
+     */
+    public static function signup_charge_amount(array $data): ?float {
+        return $data['shacharitAmount'] ?? $data['minchaAmount'] ?? null;
     }
 
     /** Link of "תנאי ההוראה": ORG_DONATION_TERMS_URL, else the site's /terms/ page. */
@@ -131,10 +147,11 @@ final class Org_Form {
         Org_Rate_Limiter::count('lp', self::window());
         $taxId = $v['data']['taxId'];
         $ownerName = trim($v['data']['firstName'] . ' ' . $v['data']['lastName']);
-        try { $lp = self::create_lp(self::terminal($in), $taxId, $ownerName); }
+        try { $lp = self::create_lp(self::terminal($in), $taxId, $ownerName, self::signup_charge_amount($v['data'])); }
         catch (Throwable $t) { wp_send_json_error(['message' => 'לא ניתן לטעון כעת את טופס התשלום.'], 502); }
         set_transient(self::lp_tax_key($lp['lowProfileId']), $taxId ?? '', self::LP_TAX_TTL);
-        wp_send_json_success(['lpId' => $lp['lowProfileId'], 'url' => $lp['url'], 'expiresAt' => $lp['expiresAt'] ?? null]);
+        wp_send_json_success(['lpId' => $lp['lowProfileId'], 'url' => $lp['url'], 'expiresAt' => $lp['expiresAt'] ?? null,
+            'charged' => !empty($lp['charged'])]);   // N131: the card page charges the first charge
     }
 
     /** Salesforce returns VALIDATION fields as a list of API names (B4); the form expects field => message (spec-consistency N63). */
@@ -204,5 +221,28 @@ final class Org_Form {
         }
         if ($err === 'VALIDATION') return [false, ['fields' => self::sf_fields($r['body']['fields'] ?? []), 'message' => 'נא לתקן את השדות המסומנים.'], 422];
         return [false, ['message' => 'אירעה שגיאה בשמירה. נסו שוב. אם הבעיה חוזרת – פנו אלינו.'], 502];
+    }
+
+    /**
+     * N131: result of the first charge right after the card was saved. Salesforce asks Cardcom (GetLpResult) when it hasn't
+     * processed the card page yet. Answer: status Success | Failed | Pending | NotCharged, with the message to show.
+     */
+    public static function ajax_status(): void {
+        check_ajax_referer('org_donation', 'nonce');
+        $in = wp_unslash($_POST);
+        $lp = is_string($in['lp_id'] ?? null) && preg_match('/^[0-9a-fA-F-]{20,64}$/', $in['lp_id']) ? $in['lp_id'] : null;
+        if (!$lp) wp_send_json_error(['message' => 'שגיאה.'], 400);
+        if (!Org_Rate_Limiter::allowed('status', self::RL_STATUS_MAX)) wp_send_json_success(['status' => 'Pending', 'message' => self::MSG_CHARGE_PENDING]);
+        Org_Rate_Limiter::count('status', self::window());
+        try { $r = Org_SF_Client::post('/donations/charge-status', ['lowProfileId' => $lp, 'terminal' => self::terminal($in)]); }
+        catch (Throwable $t) { wp_send_json_success(['status' => 'Pending', 'message' => self::MSG_CHARGE_PENDING]); }
+        $st = $r['code'] === 200 ? (string) ($r['body']['status'] ?? '') : '';
+        if ($st === 'Success') {
+            $amount = isset($r['body']['amount']) ? number_format((float) $r['body']['amount'], 2) : '';
+            wp_send_json_success(['status' => 'Success', 'message' => sprintf(self::MSG_CHARGE_OK, $amount)]);
+        }
+        if ($st === 'Failed')     wp_send_json_success(['status' => 'Failed', 'message' => self::MSG_CHARGE_FAILED]);
+        if ($st === 'NotCharged') wp_send_json_success(['status' => 'NotCharged', 'message' => self::MSG_THANKS]);
+        wp_send_json_success(['status' => 'Pending', 'message' => self::MSG_CHARGE_PENDING]);
     }
 }

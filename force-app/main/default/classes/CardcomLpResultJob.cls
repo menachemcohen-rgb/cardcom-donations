@@ -6,6 +6,11 @@
  * change's, else the pledge's, else the one named on the webhook URL, else the primary. For a signup none of these is trusted:
  * when the answer is neither a token nor "donor still on the page", the other terminal is asked too. The terminal that returned
  * the token is stored on the pledge.
+ * N131 (first charge at signup): for a card page opened with ChargeAndCreateToken the token is stored, and the pledge can become
+ * Active, only when GetLpResult shows a completed charge (CardcomService.signupChargeFrom). That charge is recorded as one Success
+ * Charge__c with attempt key PLG-{pledgeId}-SIGNUP-A1 (unique: webhook retries, the sweeper and the status page can't add a second
+ * one). The scheduled charges are planned as usual (no skip).
+ * A token without a completed charge counts as a failed check, like no token (6 checks → Verification_Failed).
  */
 public without sharing class CardcomLpResultJob implements Queueable, Database.AllowsCallouts {
   @TestVisible
@@ -88,7 +93,16 @@ public without sharing class CardcomLpResultJob implements Queueable, Database.A
     }
     if (results.isEmpty())
       return;
+    apply(results, terminalOf, cardChange);
+  }
 
+  /**
+   * Steps 2–3 for GetLpResult answers already fetched (no callouts here). Also used by DonationChargeStatusResource (N131), which
+   * fetches one answer right after the donor saved the card. Idempotent like the job.
+   * @param terminalOf LowProfileId → terminal that gave the answer; cardChange: LowProfileIds of card-change requests.
+   */
+  public static void apply(Map<String, Map<String, Object>> results, Map<String, String> terminalOf, Set<String> cardChange) {
+    String pledgeType = MicroPledges.TYPE;
     // 2) DML
     Map<String, Opportunity> existing = new Map<String, Opportunity>();
     List<Opportunity> locked = [
@@ -102,6 +116,8 @@ public without sharing class CardcomLpResultJob implements Queueable, Database.A
     List<Opportunity> inserts = new List<Opportunity>();
     List<Opportunity> updates = new List<Opportunity>();
     Set<String> verified = new Set<String>();
+    Map<String, CardcomService.SignupCharge> signupCharges = new Map<String, CardcomService.SignupCharge>(); // LowProfileId → charge
+    Map<String, Opportunity> pledgeOfLp = new Map<String, Opportunity>();
     for (String lp : results.keySet()) {
       Map<String, Object> r = results.get(lp);
       if (cardChange.contains(lp)) {
@@ -115,6 +131,12 @@ public without sharing class CardcomLpResultJob implements Queueable, Database.A
       if (code >= 5117 && code <= 5119)
         continue; // donor still on the payment page (B5.3)
       CardcomService.CardData d = code == 0 ? CardcomService.cardFrom(r) : null;
+      CardcomService.SignupCharge sc = null;
+      if (d != null && CardcomService.isChargeLp(r)) {
+        sc = CardcomService.signupChargeFrom(r);
+        if (sc == null)
+          d = null; // a token without a completed charge is not a verified signup (N131)
+      }
       Opportunity ex = existing.get(lp.toLowerCase());
       Opportunity p = ex == null ? MicroPledges.newPending(lp) : new Opportunity(Id = ex.Id);
       if (d != null) {
@@ -124,6 +146,11 @@ public without sharing class CardcomLpResultJob implements Queueable, Database.A
         p.Cardcom_Terminal__c = terminalOf.get(lp); // the token is charged on the terminal that created it
         if (d.last4 != null)
           p.Last4__c = d.last4;
+        if (sc != null) {
+          if (sc.last4 != null && p.Last4__c == null)
+            p.Last4__c = sc.last4;
+          signupCharges.put(lp, sc);
+        }
         p.Lp_Processed__c = true;
         p.Verified_At__c = Datetime.now();
         verified.add(lp.toLowerCase());
@@ -139,6 +166,7 @@ public without sharing class CardcomLpResultJob implements Queueable, Database.A
         inserts.add(p);
       else
         updates.add(p);
+      pledgeOfLp.put(lp, p);
     }
     if (!updates.isEmpty())
       update updates;
@@ -154,6 +182,7 @@ public without sharing class CardcomLpResultJob implements Queueable, Database.A
         }
       }
     }
+    insertSignupCharges(signupCharges, pledgeOfLp);
     List<Cardcom_Webhook_Log__c> logs = [
       SELECT Id
       FROM Cardcom_Webhook_Log__c
@@ -172,5 +201,44 @@ public without sharing class CardcomLpResultJob implements Queueable, Database.A
       if (p.Id != null && p.Token__c != null)
         toActivate.add(p.Id);
     PledgeActivationService.activateAll(toActivate);
+  }
+
+  /**
+   * N131: one Success Charge__c per completed signup charge. Attempt_Key__c is unique, so a second processing of the same
+   * LowProfileId can't create another one. Contact__c and the slot are completed on activation (PledgeActivationService).
+   */
+  static void insertSignupCharges(Map<String, CardcomService.SignupCharge> charges, Map<String, Opportunity> pledgeOfLp) {
+    if (charges.isEmpty())
+      return;
+    Date today = ChargeCalendar.now().date();
+    List<Charge__c> rows = new List<Charge__c>();
+    for (String lp : charges.keySet()) {
+      Opportunity p = pledgeOfLp.get(lp);
+      if (p == null || p.Id == null)
+        continue; // pledge insert lost a race; the parallel path stored it (its token arrives with the sweeper)
+      CardcomService.SignupCharge sc = charges.get(lp);
+      String ext = MicroPledges.signupExtId(p.Id);
+      rows.add(
+        new Charge__c(
+          Pledge__c = p.Id,
+          Amount__c = sc.amount,
+          Scheduled_Date__c = today,
+          Run_Date__c = today, // receipt month (B6.11)
+          Slot__c = MicroPledges.SLOT_SHACHARIT,
+          ExternalUniqTranId__c = ext,
+          Attempt_Number__c = 1,
+          Attempt_Key__c = ext + '-A1',
+          Status__c = 'Success',
+          Executed_At__c = Datetime.now(),
+          Cardcom_Tranzaction_Id__c = sc.tranzactionId,
+          Cardcom_Deal_Number__c = sc.tranzactionId,
+          Cardcom_Approval_Number__c = sc.approvalNumber,
+          Cardcom_Terminal__c = p.Cardcom_Terminal__c
+        )
+      );
+    }
+    for (Database.SaveResult sr : Database.insert(rows, false))
+      if (!sr.isSuccess())
+        System.debug(LoggingLevel.WARN, 'Signup charge not inserted (already recorded?): ' + sr.getErrors()[0].getMessage());
   }
 }

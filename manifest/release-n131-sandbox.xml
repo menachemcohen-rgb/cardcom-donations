@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Release N131 (sandbox): first charge at signup, result shown on the form (client, 14.12.2026).
+  The signup card page charges the Shacharit amount (Mincha's if no Shacharit) with ChargeAndCreateToken; the pledge becomes
+  Active only after Cardcom confirms a completed charge; POST /donations/charge-status tells the form right away.
+  Goes with WordPress plugin 1.8.0. Order: deploy this, install plugin 1.8.0, then turn on
+  Setup > Custom Metadata Types > Cardcom Setting > Default > Signup Charge Enabled. Until then nothing changes (token only).
+  Not in this manifest, by design: Cardcom_Setting.Default (never redeploy the record).
+  Donations_Integration is deployed whole: it adds class access to DonationChargeStatusResource.
+  Donor_Welcome overwrites its Setup version (new line: the first charge was made).
+  Deploy outside a charge run (not 06:00-07:00 / 08:00-09:00 / 11:00-12:00 / 20:00-21:00, not :30).
+  sf project deploy start --target-org sandbox -x manifest/release-n131-sandbox.xml --test-level RunSpecifiedTests --tests CardcomLpResultJobTest DonationLowProfileResourceTest DonationChargeStatusResourceTest PledgeActivationServiceTest DonorEmailServiceTest CardcomServiceTest
+-->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>CardcomLpResultJob</members>
+        <members>CardcomLpResultJobTest</members>
+        <members>CardcomMock</members>
+        <members>CardcomService</members>
+        <members>CardcomServiceTest</members>
+        <members>DonationChargeStatusResource</members>
+        <members>DonationChargeStatusResourceTest</members>
+        <members>DonationLowProfileResource</members>
+        <members>DonationLowProfileResourceTest</members>
+        <members>DonorEmailService</members>
+        <members>DonorEmailServiceTest</members>
+        <members>MicroPledges</members>
+        <members>PledgeActivationService</members>
+        <members>PledgeActivationServiceTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>Cardcom_Setting__mdt.Signup_Charge_Enabled__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>Donations/Donor_Welcome</members>
+        <name>EmailTemplate</name>
+    </types>
+    <types>
+        <members>Donations_Integration</members>
+        <name>PermissionSet</name>
+    </types>
+    <version>62.0</version>
+</Package>

@@ -134,12 +134,30 @@ public without sharing class CardcomService {
     String taxId,
     String ownerName
   ) {
+    return createLowProfile(terminal, returnValue, returnUrlBase, productName, taxId, ownerName, null);
+  }
+
+  /**
+   * N131: chargeAmount != null → Operation=ChargeAndCreateToken: the Cardcom page charges this amount (a real debit, captured
+   * now) and saves the token in the same step. null → CreateTokenOnly with the J2/J5 check (no charge), as before.
+   * No Document is sent either way (the monthly receipt is the only document). JValidateType is sent only for CreateTokenOnly.
+   */
+  public static Map<String, Object> createLowProfile(
+    String terminal,
+    String returnValue,
+    String returnUrlBase,
+    String productName,
+    String taxId,
+    String ownerName,
+    Decimal chargeAmount
+  ) {
+    Boolean charge = chargeAmount != null;
     String ownerId = ContactMatcher.validIsraeliId(taxId) ? taxId.trim().leftPad(9, '0') : null;
     String name = String.isBlank(ownerName) ? null : ownerName.replaceAll('[\\p{Cntrl}<>]', ' ').normalizeSpace().left(50);
     Map<String, Object> b = withTerminal(terminal);
-    b.put('Operation', 'CreateTokenOnly');
+    b.put('Operation', charge ? OP_CHARGE_AND_TOKEN : 'CreateTokenOnly');
     b.put('ReturnValue', returnValue);
-    b.put('Amount', 1);
+    b.put('Amount', charge ? chargeAmount.setScale(2) : 1); // CreateTokenOnly: required field, nothing is charged (J2)
     b.put('SuccessRedirectUrl', returnUrlBase + '?s=ok');
     b.put('FailedRedirectUrl', returnUrlBase + '?s=fail');
     b.put('CancelRedirectUrl', returnUrlBase + '?s=fail');
@@ -159,8 +177,10 @@ public without sharing class CardcomService {
     if (String.isNotBlank(name))
       ui.put('CardOwnerNameValue', name);
     b.put('UIDefinition', ui);
-    Integer jv = settings().Lp_JValidate_Type__c == null ? 2 : settings().Lp_JValidate_Type__c.intValue();
-    b.put('AdvancedDefinition', new Map<String, Object>{ 'JValidateType' => jv, 'ThreeDSecureState' => 'Auto' });
+    Map<String, Object> adv = new Map<String, Object>{ 'ThreeDSecureState' => 'Auto' };
+    if (!charge)
+      adv.put('JValidateType', settings().Lp_JValidate_Type__c == null ? 2 : settings().Lp_JValidate_Type__c.intValue());
+    b.put('AdvancedDefinition', adv);
     Map<String, Object> r = post(terminal, 'LowProfile/Create', b);
     if (code(r) != 0 || String.isBlank((String) r.get('Url')))
       throw new CardcomException('LP_CREATE:' + code(r) + ' ' + r.get('Description'));
@@ -190,6 +210,48 @@ public without sharing class CardcomService {
   public static Boolean isLpKnown(Map<String, Object> r) {
     Integer c = code(r);
     return (c == 0 && cardFrom(r) != null) || (c >= 5117 && c <= 5119);
+  }
+
+  public static final String OP_CHARGE_AND_TOKEN = 'ChargeAndCreateToken';
+
+  /** N131: a card page opened with ChargeAndCreateToken (Operation in GetLpResult, or our ReturnValue prefix). */
+  public static Boolean isChargeLp(Map<String, Object> r) {
+    if (r == null)
+      return false;
+    if (String.valueOf(r.get('Operation')) == OP_CHARGE_AND_TOKEN)
+      return true;
+    Object rv = r.get('ReturnValue');
+    return rv != null && String.valueOf(rv).startsWith(MicroPledges.SIGNUP_CHARGE_RV_PREFIX);
+  }
+
+  /** The first charge made by the card page (N131). */
+  public class SignupCharge {
+    public String tranzactionId, approvalNumber, last4;
+    public Decimal amount;
+  }
+
+  /**
+   * N131: the completed (captured) charge in a ChargeAndCreateToken GetLpResult, or null. Completed = ResponseCode 0 at the top,
+   * TranzactionInfo present with TranzactionId > 0, and TranzactionInfo.ResponseCode 0 when given. A token alone, a J2/J5 check or
+   * an authorization (700/701) is never a completed charge.
+   */
+  public static SignupCharge signupChargeFrom(Map<String, Object> lp) {
+    if (code(lp) != 0 || !(lp.get('TranzactionInfo') instanceof Map<String, Object>))
+      return null;
+    Map<String, Object> tr = (Map<String, Object>) lp.get('TranzactionInfo');
+    if (tr.get('ResponseCode') != null && code(tr) != 0)
+      return null;
+    Object tid = tr.get('TranzactionId');
+    if (tid == null || !Pattern.matches('\\d{1,18}', String.valueOf(tid)) || Long.valueOf(String.valueOf(tid)) <= 0)
+      return null;
+    SignupCharge c = new SignupCharge();
+    c.tranzactionId = String.valueOf(tid);
+    c.amount = tr.get('Amount') == null ? null : Decimal.valueOf(String.valueOf(tr.get('Amount'))).setScale(2);
+    if (c.amount == null || c.amount <= 0)
+      return null; // can't be recorded; the nightly reconciliation reports the Cardcom transaction (Missing_In_Salesforce)
+    c.approvalNumber = tr.get('ApprovalNumber') == null ? null : String.valueOf(tr.get('ApprovalNumber')).left(20);
+    c.last4 = tr.get('Last4CardDigitsString') == null ? null : String.valueOf(tr.get('Last4CardDigitsString'));
+    return c;
   }
 
   /** Parsed card data from GetLpResult (Last4 may be null for CreateTokenOnly — B5.3). */
