@@ -58,11 +58,35 @@ public without sharing class ContactMatcher {
     return d == '' ? null : d;
   }
 
-  /** N126: an email/phone match is the same donor only if the first names agree (a Contact without a first name agrees). */
+  /**
+   * N133: first names that are the same name (client, 14.12.2026), after normName. They count as the same first name only
+   * when the last names are the same too. Add a group (or a spelling) here when the client names one.
+   */
+  static final List<Set<String>> SAME_NAMES = new List<Set<String>>{
+    new Set<String>{ 'מנחםמענדל', 'מנחםמנדל', 'מענדל', 'מנדל', 'מענדי', 'מנדי', 'menachemmendel', 'mendel', 'mendy', 'mendi' },
+    new Set<String>{ 'חיהמושקא', 'חיהמושקה', 'מושקא', 'מושקה', 'מושקי', 'chayamushka', 'chayamushkah', 'mushka', 'mushky', 'mushki' }
+  };
+
+  /** N133: the normalized first names a and b are one of the SAME_NAMES groups. */
   @TestVisible
-  static Boolean sameFirstName(Contact c, String formFirst) {
+  static Boolean nicknames(String a, String b) {
+    for (Set<String> g : SAME_NAMES)
+      if (g.contains(a) && g.contains(b))
+        return true;
+    return false;
+  }
+
+  /**
+   * N132: an email/phone match is the same donor only if the first names agree (a Contact without a first name agrees).
+   * N133: names of one SAME_NAMES group agree when the last names are equal (after normName) too.
+   */
+  @TestVisible
+  static Boolean sameFirstName(Contact c, String formFirst, String formLast) {
     String a = normName(c.FirstName), b = normName(formFirst);
-    return a == null || b == null || a == b;
+    if (a == null || b == null || a == b)
+      return true;
+    String la = normName(c.LastName), lb = normName(formLast);
+    return la != null && la == lb && nicknames(a, b);
   }
 
   public static String taxIdHash(String id) {
@@ -154,8 +178,8 @@ public without sharing class ContactMatcher {
 
   /** N126: the rank when the first name differs — only the Israeli ID still counts; 0 = not this donor. */
   @TestVisible
-  static Integer rank(Contact c, String em, String ph, String tx, String formFirst) {
-    if (sameFirstName(c, formFirst))
+  static Integer rank(Contact c, String em, String ph, String tx, String formFirst, String formLast) {
+    if (sameFirstName(c, formFirst, formLast))
       return rank(c, em, ph, tx);
     return tx != null && c.Tax_Id_Hash__c == tx ? 3 : 0;
   }
@@ -185,7 +209,7 @@ public without sharing class ContactMatcher {
     List<Contact> sameName = new List<Contact>();
     List<Contact> otherName = new List<Contact>();
     for (Contact c : cands) {
-      if (rank(c, em, ph, tx, donor.firstName) > 0)
+      if (rank(c, em, ph, tx, donor.firstName, donor.lastName) > 0)
         sameName.add(c);
       else
         otherName.add(c);
@@ -223,7 +247,7 @@ public without sharing class ContactMatcher {
     Contact best = null;
     Integer bestRank = 99;
     for (Contact c : cands) {
-      Integer k = rank(c, em, ph, tx, donor.firstName);
+      Integer k = rank(c, em, ph, tx, donor.firstName, donor.lastName);
       if (k < bestRank) {
         best = c;
         bestRank = k;
