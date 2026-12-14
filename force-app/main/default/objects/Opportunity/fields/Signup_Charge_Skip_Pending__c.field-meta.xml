@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Signup_Charge_Skip_Pending__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>N131: set when the first charge was collected on the Cardcom page at signup; the first charge run skips one planned charge of the pledge and clears it.</description>
+    <inlineHelpText>The first charge was collected at signup; the next charge run skips one planned charge.</inlineHelpText>
+    <label>Skip First Planned Charge</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

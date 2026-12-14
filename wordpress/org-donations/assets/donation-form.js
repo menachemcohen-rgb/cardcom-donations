@@ -15,6 +15,8 @@
   // lpTaxId: the ID number (normalized, '' = none) pre-filled on the open card page. Cardcom hides its ID field when we send one,
   // so a different ID in the form needs a new card page (taxTimer: ~1 s debounce while the donor types).
   let lpTaxId = null, taxTimer;
+  // lpCharge (N131): the amount the open card page charges now (the first prayer's amount); a change of it needs a new card page.
+  let lpCharge = null;
   const MSG_UPDATING_CARD = 'מעדכנים את דף התשלום…';
 
   // Phones (portrait or landscape): the Cardcom frame is tall (CSS) and doesn't scroll itself, so only the page scrolls.
@@ -41,6 +43,12 @@
     const sh = inc.shacharit ? pickerAmount('shacharit') : '';
     const mi = inc.mincha ? (sameAmount() ? sh : pickerAmount('mincha')) : '';
     return { shacharit: sh, mincha: mi };
+  }
+  /** N131: amount of one regular charge, charged on the card page: Shacharit's amount, or Mincha's for "רק מנחה". */
+  function chargeNow() {
+    const a = amounts();
+    const v = parseFloat(prayers(freq()).shacharit ? a.shacharit : a.mincha);
+    return isNaN(v) ? null : v.toFixed(2);
   }
   /** Shows the pickers of the prayers the frequency charges; the Mincha picker is hidden while "אותו סכום" is checked. */
   function syncPickers() {
@@ -116,7 +124,7 @@
     if (e.target.name === 'diners') {
       // Each terminal has its own card page: drop the open session, the donor opens the right one with "המשך".
       if (lpId && !cardSaved) {
-        clearTimeout(timer); clearTimeout(taxTimer); lpId = null; lpExpires = 0; lpTaxId = null;
+        clearTimeout(timer); clearTimeout(taxTimer); lpId = null; lpExpires = 0; lpTaxId = null; lpCharge = null;
         if (iframe) iframe.src = 'about:blank';
         showCard(false); msg.textContent = '';
       }
@@ -126,6 +134,14 @@
     if (m) $(m[1] + '_other').hidden = e.target.value !== 'other';
     syncPickers();
     estimate();
+    // N131: the open card page charges the amount it was opened with; a new amount needs a new card page.
+    if (lpId && !cardSaved && chargeNow() !== lpCharge) {
+      clearTimeout(timer); clearTimeout(taxTimer); lpId = null; lpExpires = 0; lpTaxId = null; lpCharge = null;
+      if (iframe) iframe.src = 'about:blank';
+      showCard(false);
+      msg.textContent = 'הסכום השתנה. יש ללחוץ שוב על "המשך להזנת פרטי כרטיס".';
+      return;
+    }
     // Edited after the card step was opened: an invalid form must not be able to save a card.
     if (lpId && !cardSaved && !validate()) {
       showCard(false);
@@ -218,7 +234,7 @@
     if (!validate()) { msg.textContent = 'נא לתקן את השדות המסומנים.'; return; }
     const data = fields(); const taxId = normTaxId(data.tax_id);
     // session still fresh and carrying the current ID: just show it again
-    if (lpId && Date.now() < lpExpires - 30000 && taxId === lpTaxId) { showCard(true); scrollToCard(); return; }
+    if (lpId && Date.now() < lpExpires - 30000 && taxId === lpTaxId && chargeNow() === lpCharge) { showCard(true); scrollToCard(); return; }
     opening = true; if (continueBtn) continueBtn.disabled = true;
     if (opts.note) msg.textContent = opts.note;
     const j = await post('org_donation_lp', data);
@@ -230,7 +246,7 @@
       msg.textContent = d.message || 'לא ניתן לטעון כעת את טופס התשלום.';
       return;
     }
-    lpId = j.data.lpId; lpTaxId = taxId; iframe.src = j.data.url;
+    lpId = j.data.lpId; lpTaxId = taxId; lpCharge = chargeNow(); iframe.src = j.data.url;
     lpExpires = j.data.expiresAt ? new Date(j.data.expiresAt).getTime() : Date.now() + 20 * 60000;
     showCard(true); if (!opts.quiet) scrollToCard(); schedule();
   }
@@ -266,7 +282,7 @@
     const d = j.data || {};
     if (d.renewCard) {
       // The ID number in the form isn't the one pre-filled on the saved card page: confirm the card again on a new page.
-      cardSaved = false; lpId = null; lpExpires = 0; lpTaxId = null;
+      cardSaved = false; lpId = null; lpExpires = 0; lpTaxId = null; lpCharge = null;
       if (dinersBox()) dinersBox().disabled = false;
       finishBtn.hidden = true;
       await openCard();

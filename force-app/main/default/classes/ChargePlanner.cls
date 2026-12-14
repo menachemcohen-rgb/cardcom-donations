@@ -6,6 +6,9 @@
  * For every Active pledge (Type = Daily Donation Pledge) and every pair whose slot the pledge's frequency includes, one Pending
  * Charge__c (attempt 1) with the slot's amount snapshot (MicroPledges.amountFor, D16).
  * Token__c is never in the SOQL filter; a blank token is skipped in Apex (E15).
+ * N131: a pledge whose first charge was collected at signup (Signup_Charge_Skip_Pending__c) has the first attempt of its first run
+ * recorded as Skipped (Error_Code__c SIGNUP_CHARGE) instead of Pending, and the flag is cleared. The Skipped row keeps its normal
+ * Attempt_Key__c, so a re-run of the same slot can't create that charge again.
  * Up to SYNC_MAX pledges are planned in this transaction; above that a ChargePlannerBatch plans in chunks (spec-consistency N50).
  */
 public with sharing class ChargePlanner {
@@ -32,7 +35,7 @@ public with sharing class ChargePlanner {
       Database.executeBatch(new ChargePlannerBatch(runDate, slot, oneRun), 200); // its finish() starts the dispatcher
       return 0;
     }
-    Integer created = insertAttempts(buildAll(queryPledges(runDate, null), pairs, runDate));
+    Integer created = insertPlanned(queryPledges(runDate, null), pairs, runDate);
     if (!ChargeRunLock.isChainActive())
       ChargeDispatcher.start(); // else picked up by the running chain
     return created;
@@ -73,7 +76,8 @@ public with sharing class ChargePlanner {
   public static List<Opportunity> queryPledges(Date runDate, Set<Id> onlyIds) {
     String pledgeType = MicroPledges.TYPE;
     String q =
-      'SELECT Id, Donor_Contact__c, Charge_Amount__c, Mincha_Amount__c, Frequency__c, Token__c FROM Opportunity' +
+      'SELECT Id, Donor_Contact__c, Charge_Amount__c, Mincha_Amount__c, Frequency__c, Token__c, Signup_Charge_Skip_Pending__c' +
+      ' FROM Opportunity' +
       ' WHERE Type = :pledgeType AND StageName = \'' +
       MicroPledges.STAGE_ACTIVE +
       '\'' +
@@ -99,6 +103,46 @@ public with sharing class ChargePlanner {
     return out;
   }
 
+  /** Builds, applies the signup skip (N131), inserts, and clears the flags it used. @return attempts created (Pending + Skipped). */
+  public static Integer insertPlanned(List<Opportunity> pledges, List<RunSlot> pairs, Date runDate) {
+    List<Charge__c> attempts = buildAll(pledges, pairs, runDate);
+    Set<Id> used = applySignupSkip(pledges, attempts);
+    Integer created = insertAttempts(attempts);
+    if (!used.isEmpty()) {
+      List<Opportunity> clear = new List<Opportunity>();
+      for (Id id : used)
+        clear.add(new Opportunity(Id = id, Signup_Charge_Skip_Pending__c = false));
+      update clear;
+    }
+    return created;
+  }
+
+  /**
+   * N131: for each pledge with Signup_Charge_Skip_Pending__c, turns its first attempt in this run (attempts are in pair order:
+   * earliest date and slot first) into a Skipped row. @return the pledges whose flag was used.
+   */
+  @TestVisible
+  static Set<Id> applySignupSkip(List<Opportunity> pledges, List<Charge__c> attempts) {
+    Set<Id> pending = new Set<Id>();
+    for (Opportunity p : pledges)
+      if (p.Signup_Charge_Skip_Pending__c == true)
+        pending.add(p.Id);
+    Set<Id> used = new Set<Id>();
+    if (pending.isEmpty())
+      return used;
+    Datetime now = Datetime.now();
+    for (Charge__c c : attempts) {
+      if (!pending.contains(c.Pledge__c) || used.contains(c.Pledge__c))
+        continue;
+      c.Status__c = 'Skipped';
+      c.Error_Code__c = MicroPledges.SIGNUP_SKIP_CODE;
+      c.Error_Message__c = 'נגבה בחיוב הראשון בהרשמה';
+      c.Executed_At__c = now;
+      used.add(c.Pledge__c);
+    }
+    return used;
+  }
+
   /** Inserts with allOrNone=false: a duplicate Attempt_Key__c on re-run is silently skipped (B6.13 E8). */
   public static Integer insertAttempts(List<Charge__c> attempts) {
     Integer ok = 0;
@@ -112,12 +156,7 @@ public with sharing class ChargePlanner {
 
   /** PLG-{pledgeId18}-{yyyyMMdd}-{slot} (spec-consistency N85: 18-character Id — 15-character Ids differ only by case). */
   public static String extId(Id pledgeId, Date d, String slot) {
-    return 'PLG-' +
-      String.valueOf(pledgeId) +
-      '-' +
-      Datetime.newInstance(d, Time.newInstance(12, 0, 0, 0)).format('yyyyMMdd') +
-      '-' +
-      slot;
+    return 'PLG-' + String.valueOf(pledgeId) + '-' + Datetime.newInstance(d, Time.newInstance(12, 0, 0, 0)).format('yyyyMMdd') + '-' + slot;
   }
 
   public static Charge__c buildAttempt(Opportunity p, Date d, String slot, Integer attempt, Datetime notBefore, Date runDate) {

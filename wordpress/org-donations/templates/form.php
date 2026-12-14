@@ -70,7 +70,7 @@ foreach ($pickers as $prayer => $pk): ?>
 
     <div class="orgdon-card">
       <h3>פרטי כרטיס אשראי (מסגרת מאובטחת של Cardcom)</h3>
-      <p class="orgdon-card-note">לא יתבצע חיוב עכשיו. החיוב יתבצע לפי הסכום והתדירות שבחרת.</p>
+      <p class="orgdon-card-note">עם שמירת הכרטיס יבוצע החיוב הראשון בסכום שבחרת. החיובים הבאים יתבצעו לפי הסכום והתדירות שבחרת.</p>
       <p class="orgdon-card-hint" data-role="card-hint">יש למלא את פרטי הטופס ולאשר את התנאים, ואז ללחוץ על "המשך להזנת פרטי כרטיס".</p>
 <?php if (!empty($diners)): ?>
       <div class="orgdon-row orgdon-diners">

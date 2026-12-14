@@ -90,6 +90,7 @@ function fakeForm() {
   const inputs = {
     first_name: el({ value: 'ישראל' }), last_name: el({ value: 'ישראלי' }), email: el({ value: 'a@example.com' }),
     phone: el({ value: '0521234567' }), tax_id: el({ value: '123456782' }), terms: el({ checked: true }), same_amount: el(),
+    shacharit_other: el(),
   };
   const taxListeners = [];
   inputs.tax_id.addEventListener = (t, f) => { if (t === 'input') taxListeners.push(f); };
@@ -102,7 +103,7 @@ function fakeForm() {
   };
   const nodes = { 'orgdon-form': form, 'orgdon-iframe': el({ src: '', contentWindow: {} }), 'orgdon-msg': el(),
     'orgdon-finish': el(), 'orgdon-continue': el() };
-  return { form, inputs, nodes, typeTax: (v) => { inputs.tax_id.value = v; taxListeners.forEach((f) => f()); } };
+  return { form, inputs, nodes, listeners, preset, typeTax: (v) => { inputs.tax_id.value = v; taxListeners.forEach((f) => f()); } };
 }
 
 async function runForm(t) {
@@ -168,7 +169,8 @@ test('the Israeli ID is optional on the form', () => {
   assert.match(tpl, /<label for="od-id">תעודת זהות<\/label>/);
   assert.doesNotMatch(tpl, /name="tax_id"[^>]*required/);
   assert.match(tpl, /קראתי ואני מסכים\/ה ל/);
-  assert.match(tpl, /לא יתבצע חיוב עכשיו\. החיוב יתבצע לפי הסכום והתדירות שבחרת\./);
+  assert.match(tpl, /עם שמירת הכרטיס יבוצע החיוב הראשון בסכום שבחרת\./, 'N131: the first charge is made when the card is saved');
+  assert.doesNotMatch(tpl, /לא יתבצע חיוב עכשיו/);
 });
 
 test('server says the ID no longer matches the card page: a new card page and "נא לאשר שוב את פרטי הכרטיס"', async (t) => {
@@ -186,4 +188,20 @@ test('the monthly estimate is not shown on the form', () => {
   const tpl = readFileSync(new URL('../../templates/form.php', import.meta.url), 'utf8');
   assert.ok(!tpl.includes('orgdon-estimate'), 'no estimate element in the template');
   assert.match(src, /if \(!el\) return;/, 'estimate() is a no-op without the element');
+});
+
+test('N131: amount changed while the card page is open: the page is closed, the next one charges the new amount', async (t) => {
+  const { dom, lpPosts, flush } = await runForm(t);
+  assert.equal(lpPosts().length, 1);
+  assert.equal(dom.nodes['orgdon-iframe'].src, 'https://cardcom/1');
+  dom.listeners.change({ target: { name: 'frequency', value: 'OnceDaily' } }); // no amount change: page stays
+  assert.equal(dom.nodes['orgdon-iframe'].src, 'https://cardcom/1');
+  dom.preset.value = '5';
+  dom.listeners.change({ target: { name: 'shacharit_preset', value: '5' } });
+  assert.equal(dom.nodes['orgdon-iframe'].src, 'about:blank', 'the old page would charge the old amount');
+  assert.equal(dom.nodes['orgdon-msg'].textContent, 'הסכום השתנה. יש ללחוץ שוב על "המשך להזנת פרטי כרטיס".');
+  dom.nodes['orgdon-continue'].fire('click');
+  await flush();
+  assert.equal(lpPosts().length, 2);
+  assert.equal(dom.nodes['orgdon-iframe'].src, 'https://cardcom/2');
 });

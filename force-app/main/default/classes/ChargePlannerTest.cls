@@ -215,4 +215,42 @@ private class ChargePlannerTest {
     Test.stopTest();
     Assert.areEqual(3, [SELECT COUNT() FROM Charge__c]);
   }
+
+  // ---- N131: the first charge run skips one planned charge after a signup charge ----
+  @IsTest
+  static void signupChargeSkipsTheFirstPlannedChargeOnce() {
+    TestDataFactory.chargeEngine(TestDataFactory.WED_0800);
+    Opportunity p = TestDataFactory.activePledges(1, 'TwiceDaily')[0];
+    update new Opportunity(Id = p.Id, Signup_Charge_Skip_Pending__c = true);
+    Assert.areEqual(1, ChargePlanner.plan(WED, 'AM'));
+    Charge__c c = [SELECT Status__c, Error_Code__c, Attempt_Key__c FROM Charge__c WHERE Pledge__c = :p.Id];
+    Assert.areEqual('Skipped', c.Status__c);
+    Assert.areEqual('SIGNUP_CHARGE', c.Error_Code__c);
+    Assert.areEqual('PLG-' + String.valueOf(p.Id) + '-20261104-AM-A1', c.Attempt_Key__c, 'keeps the normal key');
+    Assert.isFalse([SELECT Signup_Charge_Skip_Pending__c FROM Opportunity WHERE Id = :p.Id].Signup_Charge_Skip_Pending__c);
+    ChargePlanner.plan(WED, 'AM'); // re-run of the same slot (B6.13 E8)
+    Assert.areEqual(0, [SELECT COUNT() FROM Charge__c WHERE Pledge__c = :p.Id AND Status__c = 'Pending'], 'never charged again');
+    ChargePlanner.plan(WED, 'PM');
+    Assert.areEqual(1, [SELECT COUNT() FROM Charge__c WHERE Pledge__c = :p.Id AND Status__c = 'Pending' AND Slot__c = 'PM']);
+  }
+
+  @IsTest
+  static void signupSkipOnAnEveTakesOnlyTheFirstCharge() {
+    TestDataFactory.chargeEngine(TestDataFactory.WED_0800);
+    List<Opportunity> ps = TestDataFactory.activePledges(2, 'TwiceDaily');
+    update new Opportunity(Id = ps[0].Id, Signup_Charge_Skip_Pending__c = true);
+    ChargePlanner.plan(FRI, 'PM'); // Friday Mincha + Shabbat Shacharit and Mincha
+    List<Charge__c> cs = [
+      SELECT Scheduled_Date__c, Slot__c, Status__c
+      FROM Charge__c
+      WHERE Pledge__c = :ps[0].Id
+      ORDER BY Scheduled_Date__c, Slot__c
+    ];
+    Assert.areEqual(3, cs.size());
+    Assert.areEqual(FRI, cs[0].Scheduled_Date__c);
+    Assert.areEqual('PM', cs[0].Slot__c);
+    Assert.areEqual('Skipped', cs[0].Status__c, 'Friday Mincha (first of the run) is skipped');
+    Assert.areEqual(1, [SELECT COUNT() FROM Charge__c WHERE Pledge__c = :ps[0].Id AND Status__c = 'Skipped']);
+    Assert.areEqual(0, [SELECT COUNT() FROM Charge__c WHERE Pledge__c = :ps[1].Id AND Status__c = 'Skipped'], 'other pledges unchanged');
+  }
 }

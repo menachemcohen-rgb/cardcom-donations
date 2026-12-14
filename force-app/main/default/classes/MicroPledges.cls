@@ -14,6 +14,21 @@ public without sharing class MicroPledges {
   public static final String STAGE_VERIFICATION_FAILED = 'Verification_Failed';
   public static final String DONOR_ROLE = 'Donor';
 
+  /** N131: ReturnValue prefix of a signup card page that charges the first charge (ChargeAndCreateToken). */
+  public static final String SIGNUP_CHARGE_RV_PREFIX = 'SIGNUPC-';
+  /** N131: Error_Code__c of the planned attempt skipped because the signup charge already paid it. */
+  public static final String SIGNUP_SKIP_CODE = 'SIGNUP_CHARGE';
+
+  /** N131: logical charge id of the signup charge (one per pledge; its attempt key is unique). */
+  public static String signupExtId(Id pledgeId) {
+    return 'PLG-' + String.valueOf(pledgeId) + '-SIGNUP';
+  }
+
+  /** N131: slot recorded on the signup charge: Shacharit, or Mincha for a Mincha-only pledge. */
+  public static String firstSlot(String frequency) {
+    return frequency == FREQ_MINCHA_ONLY ? SLOT_MINCHA : SLOT_SHACHARIT;
+  }
+
   /** Frequency__c values (D36): Shacharit = slot AM, Mincha = slot PM. API values kept from the first version. */
   public static final String FREQ_SHACHARIT_ONLY = 'OnceDaily';
   public static final String FREQ_BOTH = 'TwiceDaily';

@@ -134,4 +134,59 @@ private class DonationLowProfileResourceTest {
     }
     Assert.areEqual(0, m.requests.size(), 'no call to Cardcom');
   }
+
+  // ---- N131 ----
+  static Map<String, Object> lpBody(Object chargeAmount) {
+    return new Map<String, Object>{ 'purpose' => 'signup', 'returnUrlBase' => TestDataFactory.RETURN_URL, 'chargeAmount' => chargeAmount };
+  }
+
+  @IsTest
+  static void chargeAmountOpensAPageThatChargesNow() {
+    TestDataFactory.settings().Signup_Charge_Enabled__c = true;
+    CardcomMock m = CardcomMock.install().enqueue('LowProfile/Create', 200, CardcomMock.lpCreated('lp-0000000001'));
+    TestDataFactory.rest('/services/apexrest/donations/lowprofile', lpBody(3.5));
+    Test.startTest();
+    DonationLowProfileResource.create();
+    Test.stopTest();
+    Assert.areEqual(200, RestContext.response.statusCode);
+    Assert.areEqual(true, TestDataFactory.responseJson().get('charged'));
+    Map<String, Object> b = m.lastBody('LowProfile/Create');
+    Assert.areEqual('ChargeAndCreateToken', b.get('Operation'));
+    Assert.isTrue((Decimal) b.get('Amount') == 3.5);
+    Assert.isTrue(((String) b.get('ReturnValue')).startsWith('SIGNUPC-'));
+    Assert.isFalse(((Map<String, Object>) b.get('AdvancedDefinition')).containsKey('JValidateType'), 'no J2/J5 check on a charge');
+    Assert.isFalse(b.containsKey('Document'), 'no document per charge');
+  }
+
+  @IsTest
+  static void chargeAmountOutsideTheRangeIsRejectedBeforeCardcom() {
+    TestDataFactory.settings().Signup_Charge_Enabled__c = true;
+    CardcomMock m = CardcomMock.install();
+    for (Object bad : new List<Object>{ 51, 0.5, '3.333', 'x', -3 }) {
+      TestDataFactory.rest('/services/apexrest/donations/lowprofile', lpBody(bad));
+      DonationLowProfileResource.create();
+      Assert.areEqual(400, RestContext.response.statusCode, String.valueOf(bad));
+      Assert.areEqual('VALIDATION', TestDataFactory.responseJson().get('error'));
+      Assert.areEqual(new List<Object>{ 'chargeAmount' }, (List<Object>) TestDataFactory.responseJson().get('fields'));
+    }
+    Assert.areEqual(0, m.requests.size());
+  }
+
+  @IsTest
+  static void settingOffOrNoAmountKeepsTokenOnly() {
+    TestDataFactory.settings(); // Signup_Charge_Enabled__c off
+    CardcomMock m = CardcomMock.install()
+      .enqueue('LowProfile/Create', 200, CardcomMock.lpCreated('lp-0000000001'))
+      .enqueue('LowProfile/Create', 200, CardcomMock.lpCreated('lp-0000000002'));
+    TestDataFactory.rest('/services/apexrest/donations/lowprofile', lpBody(3));
+    DonationLowProfileResource.create();
+    Map<String, Object> b = m.lastBody('LowProfile/Create');
+    Assert.areEqual('CreateTokenOnly', b.get('Operation'));
+    Assert.isTrue((Decimal) b.get('Amount') == 1);
+    Assert.areEqual(false, TestDataFactory.responseJson().get('charged'));
+    TestDataFactory.settings().Signup_Charge_Enabled__c = true;
+    TestDataFactory.rest('/services/apexrest/donations/lowprofile', lpBody(null));
+    DonationLowProfileResource.create();
+    Assert.areEqual('CreateTokenOnly', m.lastBody('LowProfile/Create').get('Operation'), 'old plugin (no amount): no charge');
+  }
 }

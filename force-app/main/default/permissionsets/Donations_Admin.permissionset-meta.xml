@@ -522,6 +522,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
+        <field>Opportunity.Signup_Charge_Skip_Pending__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>Opportunity.Match_Method__c</field>
         <readable>true</readable>
     </fieldPermissions>

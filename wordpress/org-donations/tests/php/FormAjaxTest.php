@@ -203,6 +203,23 @@ final class FormAjaxTest extends TestCase
         $this->assertCount(2, $sent);
     }
 
+    /** N131: the card page charges one regular charge: Shacharit's amount, or Mincha's for "רק מנחה". */
+    public function testCardSessionCarriesTheFirstChargeAmount(): void
+    {
+        $sent = [];
+        $reply = $GLOBALS['orgdon_test_http_reply'];
+        $GLOBALS['orgdon_test_http_reply'] = function ($url, $args) use (&$sent, $reply) {
+            $sent[] = json_decode($args['body'], true);
+            return $reply($url, $args);
+        };
+        $this->assertTrue($this->call('ajax_lp', $this->form(['shacharit_amount' => '3.50']))->ok);
+        $this->assertEquals(3.5, $sent[0]['chargeAmount']);
+        $this->assertTrue($this->call('ajax_lp', $this->form(['frequency' => 'TwiceDaily', 'shacharit_amount' => '5', 'mincha_amount' => '2']))->ok);
+        $this->assertEquals(5, $sent[1]['chargeAmount'], 'both prayers: the Shacharit amount');
+        $this->assertTrue($this->call('ajax_lp', $this->form(['frequency' => 'MinchaOnly', 'shacharit_amount' => '', 'mincha_amount' => '4']))->ok);
+        $this->assertEquals(4, $sent[2]['chargeAmount'], 'Mincha only: the Mincha amount');
+    }
+
     /** Item 7: the ID sent with each card page is kept per LowProfileId and must match the ID in the submitted form. */
     public function testSubmitWithTheSameIdAsTheCardPageIsAccepted(): void
     {

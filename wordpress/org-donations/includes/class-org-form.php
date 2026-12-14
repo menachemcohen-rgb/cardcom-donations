@@ -16,7 +16,7 @@ final class Org_Form {
     const DONE_TTL = DAY_IN_SECONDS;
     const LP_TAX_TTL = DAY_IN_SECONDS; // the ID number pre-filled on each card page, kept until the form is sent (item 7)
 
-    const MSG_THANKS = 'תודה! הוראת התרומה התקבלה ונמצאת באימות. החיוב הראשון יתבצע במועד החיוב הקרוב.';
+    const MSG_THANKS = 'תודה! הוראת התרומה התקבלה. החיוב הראשון בבדיקה מול חברת האשראי, ואישור יישלח אליך במייל.';
     const MSG_TOO_MANY = 'בוצעו ניסיונות רבים. נסו שוב בעוד מספר דקות.';
     const MSG_RECONFIRM_CARD = 'נא לאשר שוב את פרטי הכרטיס';
 
@@ -79,16 +79,25 @@ final class Org_Form {
      * @param ?string $taxId the validated ID number from the form (9 digits) or null; pre-filled on the Cardcom page when given.
      * @param string $ownerName the donor's first and last name from the form, pre-filled as the card owner's name.
      */
-    private static function create_lp(string $terminal, ?string $taxId, string $ownerName = ''): array {
+    private static function create_lp(string $terminal, ?string $taxId, string $ownerName = '', ?float $chargeAmount = null): array {
         $r = Org_SF_Client::post('/donations/lowprofile', [
             'purpose' => 'signup',
             'returnUrlBase' => home_url('/cardcom-return/'),
             'terminal' => $terminal,
             'taxId' => $taxId,
             'cardOwnerName' => $ownerName,
+            'chargeAmount' => $chargeAmount,
         ]);
         if ($r['code'] !== 200 || empty($r['body']['url'])) throw new RuntimeException('LP');
         return $r['body'];
+    }
+
+    /**
+     * N131: amount of one regular charge, charged on the card page at signup: Shacharit's amount, or Mincha's for "רק מנחה".
+     * Salesforce charges it only when its Signup_Charge_Enabled__c setting is on, and checks it against min/max again.
+     */
+    public static function signup_charge_amount(array $data): ?float {
+        return $data['shacharitAmount'] ?? $data['minchaAmount'] ?? null;
     }
 
     /** Link of "תנאי ההוראה": ORG_DONATION_TERMS_URL, else the site's /terms/ page. */
@@ -131,7 +140,7 @@ final class Org_Form {
         Org_Rate_Limiter::count('lp', self::window());
         $taxId = $v['data']['taxId'];
         $ownerName = trim($v['data']['firstName'] . ' ' . $v['data']['lastName']);
-        try { $lp = self::create_lp(self::terminal($in), $taxId, $ownerName); }
+        try { $lp = self::create_lp(self::terminal($in), $taxId, $ownerName, self::signup_charge_amount($v['data'])); }
         catch (Throwable $t) { wp_send_json_error(['message' => 'לא ניתן לטעון כעת את טופס התשלום.'], 502); }
         set_transient(self::lp_tax_key($lp['lowProfileId']), $taxId ?? '', self::LP_TAX_TTL);
         wp_send_json_success(['lpId' => $lp['lowProfileId'], 'url' => $lp['url'], 'expiresAt' => $lp['expiresAt'] ?? null]);

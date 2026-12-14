@@ -23,7 +23,8 @@ public without sharing class PledgeActivationService {
         Donor_Last_Name__c,
         Donor_Email__c,
         Donor_Phone__c,
-        Donor_Tax_Id_Text__c
+        Donor_Tax_Id_Text__c,
+        Frequency__c
       FROM Opportunity
       WHERE Id = :pledgeId AND Type = :pledgeType
       FOR UPDATE
@@ -48,6 +49,15 @@ public without sharing class PledgeActivationService {
       CloseDate = now.date(),
       Name = MicroPledges.fullName(p.Donor_Last_Name__c, p.Donor_First_Name__c, p.Pledge_Number__c)
     );
+    // N131: the signup charge was recorded before the donor Contact existed → attach it (monthly receipt groups by Contact)
+    String signupKey = MicroPledges.signupExtId(p.Id) + '-A1';
+    List<Charge__c> signup = [SELECT Id FROM Charge__c WHERE Attempt_Key__c = :signupKey AND Pledge__c = :p.Id AND Contact__c = NULL];
+    for (Charge__c c : signup) {
+      c.Contact__c = m.contactId;
+      c.Slot__c = MicroPledges.firstSlot(p.Frequency__c);
+    }
+    if (!signup.isEmpty())
+      update signup;
     if ([SELECT COUNT() FROM OpportunityContactRole WHERE OpportunityId = :p.Id AND ContactId = :m.contactId] == 0) {
       insert new OpportunityContactRole(OpportunityId = p.Id, ContactId = m.contactId, Role = MicroPledges.DONOR_ROLE, IsPrimary = true);
     }
@@ -80,9 +90,9 @@ public without sharing class PledgeActivationService {
     return n;
   }
 
-  /** One activation uses about 6 queries and 4 DML statements (matcher included). */
+  /** One activation uses about 7 queries and 5 DML statements (matcher included). */
   @TestVisible
   static Boolean hasHeadroom() {
-    return Limits.getQueries() + 10 <= Limits.getLimitQueries() && Limits.getDmlStatements() + 6 <= Limits.getLimitDmlStatements();
+    return Limits.getQueries() + 11 <= Limits.getLimitQueries() && Limits.getDmlStatements() + 7 <= Limits.getLimitDmlStatements();
   }
 }
