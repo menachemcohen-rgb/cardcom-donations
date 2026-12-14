@@ -183,7 +183,45 @@ private class ContactMatcherTest {
     ContactMatcher.Result r = ContactMatcher.matchOrCreate(input('Yosef', 'yosef@example.com', null, VALID_ID));
     Assert.areEqual(withId.Id, r.contactId);
     Assert.areEqual('TaxId', r.method);
-    Assert.areEqual(0, ContactMatcher.rank(new Contact(FirstName = 'X', Email_Normalized__c = 'a'), 'a', null, null, 'Y'));
+    Assert.areEqual(0, ContactMatcher.rank(new Contact(FirstName = 'X', Email_Normalized__c = 'a'), 'a', null, null, 'Y', 'Z'));
+  }
+
+  static ContactMatcher.DonorInput donor(String first, String last, String email, String phone) {
+    return new ContactMatcher.DonorInput(first, last, email, phone, null);
+  }
+
+  @IsTest
+  static void mendyAndMenachemMendelWithTheSameLastNameAreOneDonor() {
+    // N133 (client, 14.12.2026)
+    ContactMatcher.skipDuplicateRules = true;
+    Contact c = TestDataFactory.contact('מנחם מענדל', 'הניג', 'honig@example.com', '0531112222');
+    ContactMatcher.Result r = ContactMatcher.matchOrCreate(donor('מענדי', 'הניג', 'HONIG@example.com', null));
+    Assert.areEqual(c.Id, r.contactId);
+    Assert.areEqual('Email', r.method);
+    Assert.areEqual(c.Id, ContactMatcher.matchOrCreate(donor('מנחם-מנדל', 'הניג', null, '053-111-2222')).contactId, 'spelling');
+    Assert.areEqual(c.Id, ContactMatcher.matchOrCreate(donor('Mendy', 'הניג', 'honig@example.com', null)).contactId, 'English');
+  }
+
+  @IsTest
+  static void mushkyAndChayaMushkaWithTheSameLastNameAreOneDonor() {
+    ContactMatcher.skipDuplicateRules = true;
+    Contact c = TestDataFactory.contact('חיה מושקא', 'ברגר', 'berger@example.com', '0534445555');
+    ContactMatcher.Result r = ContactMatcher.matchOrCreate(donor('מושקי', 'ברגר', 'mushky@example.com', '0534445555'));
+    Assert.areEqual(c.Id, r.contactId);
+    Assert.areEqual('Phone', r.method);
+  }
+
+  @IsTest
+  static void nicknameWithAnotherLastNameIsANewDonor() {
+    ContactMatcher.skipDuplicateRules = true;
+    Contact c = TestDataFactory.contact('מנחם מענדל', 'לוי', 'shared@example.com', null);
+    ContactMatcher.Result r = ContactMatcher.matchOrCreate(donor('מענדי', 'כהן', 'shared@example.com', null));
+    Assert.isTrue(r.created, 'same nickname needs the same last name');
+    Assert.areNotEqual(c.Id, r.contactId);
+    Assert.isTrue(ContactMatcher.nicknames('מענדי', 'מנחםמענדל'));
+    Assert.isTrue(ContactMatcher.nicknames('מושקה', 'חיהמושקא'));
+    Assert.isFalse(ContactMatcher.nicknames('מושקי', 'מנחםמענדל'));
+    Assert.isFalse(ContactMatcher.nicknames('מנחם', 'מענדי'), 'Menachem alone is not in the group');
   }
 
   @IsTest
