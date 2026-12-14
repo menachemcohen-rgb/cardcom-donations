@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<CustomFieldTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
-    <help>החיוב הראשון נגבה בהרשמה; בסבב החיובים הבא ידלגו על חיוב מתוכנן אחד.</help>
-    <label>דילוג על החיוב המתוכנן הראשון</label>
-    <name>Signup_Charge_Skip_Pending__c</name>
-</CustomFieldTranslation>

@@ -9,7 +9,7 @@
  * N131 (first charge at signup): for a card page opened with ChargeAndCreateToken the token is stored, and the pledge can become
  * Active, only when GetLpResult shows a completed charge (CardcomService.signupChargeFrom). That charge is recorded as one Success
  * Charge__c with attempt key PLG-{pledgeId}-SIGNUP-A1 (unique: webhook retries, the sweeper and the status page can't add a second
- * one), and Signup_Charge_Skip_Pending__c makes the first charge run skip one planned charge of the pledge (ChargePlanner).
+ * one). The scheduled charges are planned as usual (no skip).
  * A token without a completed charge counts as a failed check, like no token (6 checks → Verification_Failed).
  */
 public without sharing class CardcomLpResultJob implements Queueable, Database.AllowsCallouts {
@@ -93,7 +93,16 @@ public without sharing class CardcomLpResultJob implements Queueable, Database.A
     }
     if (results.isEmpty())
       return;
+    apply(results, terminalOf, cardChange);
+  }
 
+  /**
+   * Steps 2–3 for GetLpResult answers already fetched (no callouts here). Also used by DonationChargeStatusResource (N131), which
+   * fetches one answer right after the donor saved the card. Idempotent like the job.
+   * @param terminalOf LowProfileId → terminal that gave the answer; cardChange: LowProfileIds of card-change requests.
+   */
+  public static void apply(Map<String, Map<String, Object>> results, Map<String, String> terminalOf, Set<String> cardChange) {
+    String pledgeType = MicroPledges.TYPE;
     // 2) DML
     Map<String, Opportunity> existing = new Map<String, Opportunity>();
     List<Opportunity> locked = [
@@ -140,7 +149,6 @@ public without sharing class CardcomLpResultJob implements Queueable, Database.A
         if (sc != null) {
           if (sc.last4 != null && p.Last4__c == null)
             p.Last4__c = sc.last4;
-          p.Signup_Charge_Skip_Pending__c = true; // the first charge run skips one planned charge (N131)
           signupCharges.put(lp, sc);
         }
         p.Lp_Processed__c = true;

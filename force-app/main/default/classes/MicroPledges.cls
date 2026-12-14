@@ -16,8 +16,6 @@ public without sharing class MicroPledges {
 
   /** N131: ReturnValue prefix of a signup card page that charges the first charge (ChargeAndCreateToken). */
   public static final String SIGNUP_CHARGE_RV_PREFIX = 'SIGNUPC-';
-  /** N131: Error_Code__c of the planned attempt skipped because the signup charge already paid it. */
-  public static final String SIGNUP_SKIP_CODE = 'SIGNUP_CHARGE';
 
   /** N131: logical charge id of the signup charge (one per pledge; its attempt key is unique). */
   public static String signupExtId(Id pledgeId) {

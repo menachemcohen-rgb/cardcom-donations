@@ -17,6 +17,8 @@
   let lpTaxId = null, taxTimer;
   // lpCharge (N131): the amount the open card page charges now (the first prayer's amount); a change of it needs a new card page.
   let lpCharge = null;
+  // lpCharged (N131): Salesforce opened a card page that charges the first charge; after saving, the form waits for its result.
+  let lpCharged = false;
   const MSG_UPDATING_CARD = 'מעדכנים את דף התשלום…';
 
   // Phones (portrait or landscape): the Cardcom frame is tall (CSS) and doesn't scroll itself, so only the page scrolls.
@@ -124,7 +126,7 @@
     if (e.target.name === 'diners') {
       // Each terminal has its own card page: drop the open session, the donor opens the right one with "המשך".
       if (lpId && !cardSaved) {
-        clearTimeout(timer); clearTimeout(taxTimer); lpId = null; lpExpires = 0; lpTaxId = null; lpCharge = null;
+        clearTimeout(timer); clearTimeout(taxTimer); lpId = null; lpExpires = 0; lpTaxId = null; lpCharge = null; lpCharged = false;
         if (iframe) iframe.src = 'about:blank';
         showCard(false); msg.textContent = '';
       }
@@ -136,7 +138,7 @@
     estimate();
     // N131: the open card page charges the amount it was opened with; a new amount needs a new card page.
     if (lpId && !cardSaved && chargeNow() !== lpCharge) {
-      clearTimeout(timer); clearTimeout(taxTimer); lpId = null; lpExpires = 0; lpTaxId = null; lpCharge = null;
+      clearTimeout(timer); clearTimeout(taxTimer); lpId = null; lpExpires = 0; lpTaxId = null; lpCharge = null; lpCharged = false;
       if (iframe) iframe.src = 'about:blank';
       showCard(false);
       msg.textContent = 'הסכום השתנה. יש ללחוץ שוב על "המשך להזנת פרטי כרטיס".';
@@ -246,7 +248,7 @@
       msg.textContent = d.message || 'לא ניתן לטעון כעת את טופס התשלום.';
       return;
     }
-    lpId = j.data.lpId; lpTaxId = taxId; lpCharge = chargeNow(); iframe.src = j.data.url;
+    lpId = j.data.lpId; lpTaxId = taxId; lpCharge = chargeNow(); lpCharged = !!j.data.charged; iframe.src = j.data.url;
     lpExpires = j.data.expiresAt ? new Date(j.data.expiresAt).getTime() : Date.now() + 20 * 60000;
     showCard(true); if (!opts.quiet) scrollToCard(); schedule();
   }
@@ -270,19 +272,14 @@
     const j = await post('org_donation_submit', Object.assign(fields(), { lp_id: lpId }));
     submitting = false;
     if (j.success || (j.data && j.data.done)) {
-      const text = (j.data && j.data.message) || 'תודה!';
-      const thanks = document.createElement('div');
-      thanks.className = 'orgdon-thanks'; thanks.setAttribute('role', 'status');
-      thanks.textContent = text;
-      form.replaceChildren(thanks);
-      notifyParent();
-      showSuccessModal(text);
+      if (lpCharged) { await checkCharge(lpId); return; }   // N131: show whether the first charge went through
+      showThanks((j.data && j.data.message) || 'תודה!');
       return;
     }
     const d = j.data || {};
     if (d.renewCard) {
       // The ID number in the form isn't the one pre-filled on the saved card page: confirm the card again on a new page.
-      cardSaved = false; lpId = null; lpExpires = 0; lpTaxId = null; lpCharge = null;
+      cardSaved = false; lpId = null; lpExpires = 0; lpTaxId = null; lpCharge = null; lpCharged = false;
       if (dinersBox()) dinersBox().disabled = false;
       finishBtn.hidden = true;
       await openCard();
@@ -310,13 +307,58 @@
   }
 
   /** Success message as a modal dialog with a close button (ATA-6); the thank-you text also stays in place of the form. */
-  function showSuccessModal(text) {
+  function showThanks(text) {
+    const thanks = document.createElement('div');
+    thanks.className = 'orgdon-thanks'; thanks.setAttribute('role', 'status');
+    thanks.textContent = text;
+    form.replaceChildren(thanks);
+    notifyParent();
+    showSuccessModal(text);
+  }
+
+  /**
+   * N131: asks the server for the result of the first charge, every 3 s for up to 45 s.
+   * Success → thank-you; Failed → "החיוב לא עבר בהצלחה" popup and a new card page; still pending at the end → thank-you that says
+   * the charge is being checked (the result comes by email).
+   */
+  async function checkCharge(lp) {
+    msg.textContent = 'בודקים את החיוב מול חברת האשראי…';
+    const until = Date.now() + 45000;
+    let last = null;
+    for (;;) {
+      const j = await post('org_donation_status', { lp_id: lp, diners: isDiners() ? '1' : '' });
+      const d = (j && j.data) || {};
+      last = d;
+      if (j && j.success && (d.status === 'Success' || d.status === 'NotCharged')) { showThanks(d.message || 'תודה!'); return; }
+      if (j && j.success && d.status === 'Failed') { chargeFailed(d.message); return; }
+      if (Date.now() >= until) break;
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+    showThanks(last.message || 'הכרטיס נקלט והחיוב עדיין בבדיקה מול חברת האשראי. אישור יישלח אליך במייל.');
+  }
+
+  /** N131: the first charge was declined: popup, then a new card page (same form values). */
+  function chargeFailed(text) {
+    const t = text || 'החיוב לא עבר בהצלחה. ניתן לנסות שוב עם אותו כרטיס או עם כרטיס אחר.';
+    cardSaved = false; lpId = null; lpExpires = 0; lpTaxId = null; lpCharge = null; lpCharged = false;
+    if (dinersBox()) dinersBox().disabled = false;
+    finishBtn.hidden = true;
+    msg.textContent = t;
+    showModal('החיוב לא עבר בהצלחה', t, 'error');
+    openCard({ quiet: true });
+  }
+
+  function showSuccessModal(text) { showModal('תודה רבה!', text, 'ok'); }
+
+  function showModal(title, text, kind) {
     const back = document.createElement('div');
     back.className = 'orgdon-modal-back' + (window.parent !== window ? ' orgdon-modal-embedded' : '');
     const box = document.createElement('div');
     box.className = 'orgdon-modal'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
     box.setAttribute('aria-labelledby', 'orgdon-modal-title'); box.dir = 'rtl'; box.lang = 'he';
-    const h = document.createElement('h2'); h.id = 'orgdon-modal-title'; h.className = 'orgdon-modal-title'; h.textContent = 'תודה רבה!';
+    if (kind === 'error') box.setAttribute('role', 'alertdialog');
+    const h = document.createElement('h2'); h.id = 'orgdon-modal-title';
+    h.className = 'orgdon-modal-title' + (kind === 'error' ? ' orgdon-modal-error' : ''); h.textContent = title;
     const p = document.createElement('p'); p.className = 'orgdon-modal-text'; p.textContent = text;
     const close = document.createElement('button'); close.type = 'button'; close.className = 'orgdon-btn orgdon-modal-close'; close.textContent = 'סגירה';
     box.append(h, p, close); back.append(box);
@@ -341,6 +383,8 @@
       if (dinersBox()) dinersBox().disabled = true;   // the saved card belongs to the terminal chosen above
       finishBtn.disabled = false;
       submit();
+    } else if (lpCharged) {
+      chargeFailed();                                    // N131: the charging card page reported a failure
     } else {
       msg.textContent = 'פרטי הכרטיס לא נקלטו. נסו שוב.' +
         (cfg.diners && !isDiners() ? ' אם הכרטיס הוא דיינרס, יש לסמן "הכרטיס שלי הוא דיינרס".' : '');

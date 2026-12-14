@@ -106,7 +106,7 @@ function fakeForm() {
   return { form, inputs, nodes, listeners, preset, typeTax: (v) => { inputs.tax_id.value = v; taxListeners.forEach((f) => f()); } };
 }
 
-async function runForm(t) {
+async function runForm(t, opts) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const dom = fakeForm();
   const posts = [];
@@ -117,17 +117,28 @@ async function runForm(t) {
   class FD { constructor() { this.m = {}; } append(k, v) { this.m[k] = v; } }
   const fetch = async (url, o) => {
     posts.push(o.body.m);
-    if (o.body.m.action === 'org_donation_lp') { lpN++; return { json: async () => ({ success: true, data: { lpId: 'lp-' + lpN, url: 'https://cardcom/' + lpN, expiresAt: new Date(Date.now() + 20 * 60000).toISOString() } }) }; }
+    if (o.body.m.action === 'org_donation_lp') { lpN++; return { json: async () => ({ success: true, data: { lpId: 'lp-' + lpN, url: 'https://cardcom/' + lpN, expiresAt: new Date(Date.now() + 20 * 60000).toISOString(), charged: !!win.lpCharged } }) }; }
+    if (o.body.m.action === 'org_donation_status') return { json: async () => win.statusReplies.shift() };
     return { json: async () => win.submitReply };
   };
-  vm.runInNewContext(src, { window: win, document: { getElementById: (id) => dom.nodes[id] || null, querySelector: () => null },
+  const mkEl = () => {
+    const e = { children: [], attrs: {}, className: '', textContent: '', append: (...c) => e.children.push(...c), remove() { e.removed = true; },
+      setAttribute: (k, v) => { e.attrs[k] = v; }, addEventListener() {}, focus() {}, scrollIntoView() {} };
+    return e;
+  };
+  const body = mkEl();
+  dom.form.replaceChildren = (...c) => { dom.form.replaced = c; };
+  win.lpCharged = opts && opts.charged;
+  win.statusReplies = [];
+  vm.runInNewContext(src, { window: win, document: { getElementById: (id) => dom.nodes[id] || null, querySelector: () => null,
+    createElement: mkEl, body, addEventListener() {}, removeEventListener() {}, contains: () => false, activeElement: null },
     FormData: FD, fetch, Event: class {}, Date, setTimeout, clearTimeout, console });
   const flush = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
   const lpPosts = () => posts.filter((p) => p.action === 'org_donation_lp');
   // open the card page with the ID 123456782
   dom.nodes['orgdon-continue'].fire('click');
   await flush();
-  return { dom, win, posts, lpPosts, flush };
+  return { dom, win, posts, lpPosts, flush, body };
 }
 
 test('ID changed after the card page opened: one new card page after ~1 s, with a short notice', async (t) => {
@@ -204,4 +215,50 @@ test('N131: amount changed while the card page is open: the page is closed, the 
   await flush();
   assert.equal(lpPosts().length, 2);
   assert.equal(dom.nodes['orgdon-iframe'].src, 'https://cardcom/2');
+});
+
+// --- N131: result of the first charge right after the card is saved ---
+const modalOf = (body) => body.children[body.children.length - 1];
+const modalTexts = (back) => back.children[0].children.map((c) => c.textContent);
+
+test('N131: charge went through: thank-you with the amount, one status check', async (t) => {
+  const { dom, win, posts, flush, body } = await runForm(t, { charged: true });
+  win.submitReply = { success: true, data: { message: 'תודה! הוראת התרומה התקבלה.' } };
+  win.statusReplies = [{ success: true, data: { status: 'Success', message: 'החיוב הראשון בסך 3.00 ₪ עבר בהצלחה. תודה! הוראת התרומה נקלטה.' } }];
+  win.onMsg({ origin: 'https://www.example.org.il', source: dom.nodes['orgdon-iframe'].contentWindow, data: { type: 'orgdon-cardcom', status: 'ok' } });
+  await flush();
+  const st = posts.filter((p) => p.action === 'org_donation_status');
+  assert.equal(st.length, 1);
+  assert.equal(st[0].lp_id, 'lp-1');
+  assert.equal(dom.form.replaced[0].textContent, 'החיוב הראשון בסך 3.00 ₪ עבר בהצלחה. תודה! הוראת התרומה נקלטה.');
+  assert.deepEqual(modalTexts(modalOf(body)).slice(0, 2), ['תודה רבה!', 'החיוב הראשון בסך 3.00 ₪ עבר בהצלחה. תודה! הוראת התרומה נקלטה.']);
+});
+
+test('N131: delayed approval, then declined: "החיוב לא עבר בהצלחה" popup and a new card page', async (t) => {
+  const { dom, win, posts, lpPosts, flush, body } = await runForm(t, { charged: true });
+  win.submitReply = { success: true, data: { message: 'תודה! הוראת התרומה התקבלה.' } };
+  win.statusReplies = [
+    { success: true, data: { status: 'Pending', message: 'בבדיקה' } },
+    { success: true, data: { status: 'Failed', message: 'החיוב לא עבר בהצלחה. ניתן לנסות שוב עם אותו כרטיס או עם כרטיס אחר.' } },
+  ];
+  win.onMsg({ origin: 'https://www.example.org.il', source: dom.nodes['orgdon-iframe'].contentWindow, data: { type: 'orgdon-cardcom', status: 'ok' } });
+  await flush();
+  assert.equal(dom.nodes['orgdon-msg'].textContent, 'בודקים את החיוב מול חברת האשראי…');
+  t.mock.timers.tick(3000); await flush();
+  assert.equal(posts.filter((p) => p.action === 'org_donation_status').length, 2);
+  const texts = modalTexts(modalOf(body));
+  assert.equal(texts[0], 'החיוב לא עבר בהצלחה');
+  assert.equal(modalOf(body).children[0].attrs.role, 'alertdialog');
+  assert.equal(dom.form.replaced, undefined, 'the form stays for another try');
+  assert.equal(lpPosts().length, 2, 'new card page');
+  assert.equal(dom.nodes['orgdon-iframe'].src, 'https://cardcom/2');
+});
+
+test('N131: the charging card page reports a failure: the same popup, no submission', async (t) => {
+  const { dom, win, posts, lpPosts, flush, body } = await runForm(t, { charged: true });
+  win.onMsg({ origin: 'https://www.example.org.il', source: dom.nodes['orgdon-iframe'].contentWindow, data: { type: 'orgdon-cardcom', status: 'fail' } });
+  await flush();
+  assert.equal(modalTexts(modalOf(body))[0], 'החיוב לא עבר בהצלחה');
+  assert.equal(posts.filter((p) => p.action === 'org_donation_submit').length, 0);
+  assert.equal(lpPosts().length, 2);
 });

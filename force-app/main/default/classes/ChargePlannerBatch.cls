@@ -26,7 +26,9 @@ public with sharing class ChargePlannerBatch implements Database.Batchable<SObje
 
   public void execute(Database.BatchableContext bc, List<Opportunity> scope) {
     Set<Id> ids = new Map<Id, Opportunity>(scope).keySet();
-    ChargePlanner.insertPlanned(ChargePlanner.queryPledges(runDate, ids), ChargePlanner.runSlots(runDate, slot, oneRun), runDate);
+    ChargePlanner.insertAttempts(
+      ChargePlanner.buildAll(ChargePlanner.queryPledges(runDate, ids), ChargePlanner.runSlots(runDate, slot, oneRun), runDate)
+    );
   }
 
   public void finish(Database.BatchableContext bc) {

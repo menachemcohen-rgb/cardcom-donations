@@ -160,10 +160,6 @@
             </layoutItems>
             <layoutItems>
                 <behavior>Readonly</behavior>
-                <field>Signup_Charge_Skip_Pending__c</field>
-            </layoutItems>
-            <layoutItems>
-                <behavior>Readonly</behavior>
                 <field>Verified_At__c</field>
             </layoutItems>
             <layoutItems>

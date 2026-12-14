@@ -233,8 +233,7 @@ private class CardcomLpResultJobTest {
     Assert.areEqual(MicroPledges.signupExtId(p.Id) + '-A1', cs[0].Attempt_Key__c);
     Assert.areEqual(p.Donor_Contact__c, cs[0].Contact__c, 'attached to the donor on activation (monthly receipt)');
     Assert.isTrue(cs[0].Amount__c == 3);
-    Opportunity after = [SELECT Signup_Charge_Skip_Pending__c, Successful_Charge_Count__c, Last4__c FROM Opportunity WHERE Id = :p.Id];
-    Assert.isTrue(after.Signup_Charge_Skip_Pending__c, 'the first charge run skips one planned charge');
+    Opportunity after = [SELECT Successful_Charge_Count__c, Last4__c FROM Opportunity WHERE Id = :p.Id];
     Assert.areEqual(1, after.Successful_Charge_Count__c.intValue());
     Assert.areEqual('4321', after.Last4__c);
   }

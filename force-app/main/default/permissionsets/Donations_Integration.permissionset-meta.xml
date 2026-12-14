@@ -85,6 +85,10 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
+        <apexClass>DonationChargeStatusResource</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>DonationPledgeResource</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -722,11 +726,6 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>Opportunity.Lp_Processed__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>true</editable>
-        <field>Opportunity.Signup_Charge_Skip_Pending__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
