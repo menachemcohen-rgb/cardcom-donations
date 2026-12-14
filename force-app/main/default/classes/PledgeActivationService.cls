@@ -49,7 +49,7 @@ public without sharing class PledgeActivationService {
       CloseDate = now.date(),
       Name = MicroPledges.fullName(p.Donor_Last_Name__c, p.Donor_First_Name__c, p.Pledge_Number__c)
     );
-    // N131: the signup charge was recorded before the donor Contact existed → attach it (monthly receipt groups by Contact)
+    // N132: the signup charge was recorded before the donor Contact existed → attach it (monthly receipt groups by Contact)
     String signupKey = MicroPledges.signupExtId(p.Id) + '-A1';
     List<Charge__c> signup = [SELECT Id FROM Charge__c WHERE Attempt_Key__c = :signupKey AND Pledge__c = :p.Id AND Contact__c = NULL];
     for (Charge__c c : signup) {

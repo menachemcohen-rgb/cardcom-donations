@@ -14,15 +14,15 @@ public without sharing class MicroPledges {
   public static final String STAGE_VERIFICATION_FAILED = 'Verification_Failed';
   public static final String DONOR_ROLE = 'Donor';
 
-  /** N131: ReturnValue prefix of a signup card page that charges the first charge (ChargeAndCreateToken). */
+  /** N132: ReturnValue prefix of a signup card page that charges the first charge (ChargeAndCreateToken). */
   public static final String SIGNUP_CHARGE_RV_PREFIX = 'SIGNUPC-';
 
-  /** N131: logical charge id of the signup charge (one per pledge; its attempt key is unique). */
+  /** N132: logical charge id of the signup charge (one per pledge; its attempt key is unique). */
   public static String signupExtId(Id pledgeId) {
     return 'PLG-' + String.valueOf(pledgeId) + '-SIGNUP';
   }
 
-  /** N131: slot recorded on the signup charge: Shacharit, or Mincha for a Mincha-only pledge. */
+  /** N132: slot recorded on the signup charge: Shacharit, or Mincha for a Mincha-only pledge. */
   public static String firstSlot(String frequency) {
     return frequency == FREQ_MINCHA_ONLY ? SLOT_MINCHA : SLOT_SHACHARIT;
   }

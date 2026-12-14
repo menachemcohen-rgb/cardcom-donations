@@ -10,7 +10,7 @@ global without sharing class DonationLowProfileResource {
    * taxId: the ID number from the WordPress form. A valid Israeli ID is pre-filled on the Cardcom page; an invalid one
    * → 400 VALIDATION {fields:['taxId']} with no call to Cardcom. The Cardcom ID field is always hidden (N121).
    * cardOwnerName: the donor's name from the form, pre-filled as the card owner's name (the Cardcom name field is hidden).
-   * chargeAmount (N131): the amount of one regular charge. With Cardcom_Setting__mdt.Signup_Charge_Enabled__c the card page charges
+   * chargeAmount (N132): the amount of one regular charge. With Cardcom_Setting__mdt.Signup_Charge_Enabled__c the card page charges
    * it now (ChargeAndCreateToken, ReturnValue SIGNUPC-…); outside Min..Max or more than 2 decimals → 400 VALIDATION
    * {fields:['chargeAmount']}. Missing, or the setting off → CreateTokenOnly (no charge), as before.
    */
@@ -68,7 +68,7 @@ global without sharing class DonationLowProfileResource {
     res.responseBody = Blob.valueOf(JSON.serialize(out));
   }
 
-  /** N131: the amount to charge on the card page, or null for no charge (setting off or no amount sent). */
+  /** N132: the amount to charge on the card page, or null for no charge (setting off or no amount sent). */
   @TestVisible
   static Decimal signupChargeAmount(Object raw) {
     if (CardcomService.settings().Signup_Charge_Enabled__c != true || raw == null || String.isBlank(String.valueOf(raw)))

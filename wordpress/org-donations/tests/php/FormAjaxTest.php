@@ -203,7 +203,7 @@ final class FormAjaxTest extends TestCase
         $this->assertCount(2, $sent);
     }
 
-    /** N131: the card page charges one regular charge: Shacharit's amount, or Mincha's for "רק מנחה". */
+    /** N132: the card page charges one regular charge: Shacharit's amount, or Mincha's for "רק מנחה". */
     public function testCardSessionCarriesTheFirstChargeAmount(): void
     {
         $sent = [];
@@ -220,7 +220,7 @@ final class FormAjaxTest extends TestCase
         $this->assertEquals(4, $sent[2]['chargeAmount'], 'Mincha only: the Mincha amount');
     }
 
-    /** N131: the form asks for the result of the first charge; each Salesforce answer becomes a status and the message to show. */
+    /** N132: the form asks for the result of the first charge; each Salesforce answer becomes a status and the message to show. */
     public function testChargeStatusMessages(): void
     {
         $answers = [

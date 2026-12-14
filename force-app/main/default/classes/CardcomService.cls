@@ -138,7 +138,7 @@ public without sharing class CardcomService {
   }
 
   /**
-   * N131: chargeAmount != null → Operation=ChargeAndCreateToken: the Cardcom page charges this amount (a real debit, captured
+   * N132: chargeAmount != null → Operation=ChargeAndCreateToken: the Cardcom page charges this amount (a real debit, captured
    * now) and saves the token in the same step. null → CreateTokenOnly with the J2/J5 check (no charge), as before.
    * No Document is sent either way (the monthly receipt is the only document). JValidateType is sent only for CreateTokenOnly.
    */
@@ -214,7 +214,7 @@ public without sharing class CardcomService {
 
   public static final String OP_CHARGE_AND_TOKEN = 'ChargeAndCreateToken';
 
-  /** N131: a card page opened with ChargeAndCreateToken (Operation in GetLpResult, or our ReturnValue prefix). */
+  /** N132: a card page opened with ChargeAndCreateToken (Operation in GetLpResult, or our ReturnValue prefix). */
   public static Boolean isChargeLp(Map<String, Object> r) {
     if (r == null)
       return false;
@@ -224,14 +224,14 @@ public without sharing class CardcomService {
     return rv != null && String.valueOf(rv).startsWith(MicroPledges.SIGNUP_CHARGE_RV_PREFIX);
   }
 
-  /** The first charge made by the card page (N131). */
+  /** The first charge made by the card page (N132). */
   public class SignupCharge {
     public String tranzactionId, approvalNumber, last4;
     public Decimal amount;
   }
 
   /**
-   * N131: the completed (captured) charge in a ChargeAndCreateToken GetLpResult, or null. Completed = ResponseCode 0 at the top,
+   * N132: the completed (captured) charge in a ChargeAndCreateToken GetLpResult, or null. Completed = ResponseCode 0 at the top,
    * TranzactionInfo present with TranzactionId > 0, and TranzactionInfo.ResponseCode 0 when given. A token alone, a J2/J5 check or
    * an authorization (700/701) is never a completed charge.
    */

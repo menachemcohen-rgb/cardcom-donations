@@ -17,7 +17,7 @@ final class Org_Form {
     const LP_TAX_TTL = DAY_IN_SECONDS; // the ID number pre-filled on each card page, kept until the form is sent (item 7)
 
     const MSG_THANKS = 'תודה! הוראת התרומה התקבלה.';
-    // N131: result of the first charge, shown right after the card is saved
+    // N132: result of the first charge, shown right after the card is saved
     const MSG_CHARGE_OK = 'החיוב הראשון בסך %s ₪ עבר בהצלחה. תודה! הוראת התרומה נקלטה.';
     const MSG_CHARGE_FAILED = 'החיוב לא עבר בהצלחה. ניתן לנסות שוב עם אותו כרטיס או עם כרטיס אחר.';
     const MSG_CHARGE_PENDING = 'הכרטיס נקלט והחיוב עדיין בבדיקה מול חברת האשראי. אישור יישלח אליך במייל.';
@@ -100,7 +100,7 @@ final class Org_Form {
     }
 
     /**
-     * N131: amount of one regular charge, charged on the card page at signup: Shacharit's amount, or Mincha's for "רק מנחה".
+     * N132: amount of one regular charge, charged on the card page at signup: Shacharit's amount, or Mincha's for "רק מנחה".
      * Salesforce charges it only when its Signup_Charge_Enabled__c setting is on, and checks it against min/max again.
      */
     public static function signup_charge_amount(array $data): ?float {
@@ -151,7 +151,7 @@ final class Org_Form {
         catch (Throwable $t) { wp_send_json_error(['message' => 'לא ניתן לטעון כעת את טופס התשלום.'], 502); }
         set_transient(self::lp_tax_key($lp['lowProfileId']), $taxId ?? '', self::LP_TAX_TTL);
         wp_send_json_success(['lpId' => $lp['lowProfileId'], 'url' => $lp['url'], 'expiresAt' => $lp['expiresAt'] ?? null,
-            'charged' => !empty($lp['charged'])]);   // N131: the card page charges the first charge
+            'charged' => !empty($lp['charged'])]);   // N132: the card page charges the first charge
     }
 
     /** Salesforce returns VALIDATION fields as a list of API names (B4); the form expects field => message (spec-consistency N63). */
@@ -224,7 +224,7 @@ final class Org_Form {
     }
 
     /**
-     * N131: result of the first charge right after the card was saved. Salesforce asks Cardcom (GetLpResult) when it hasn't
+     * N132: result of the first charge right after the card was saved. Salesforce asks Cardcom (GetLpResult) when it hasn't
      * processed the card page yet. Answer: status Success | Failed | Pending | NotCharged, with the message to show.
      */
     public static function ajax_status(): void {

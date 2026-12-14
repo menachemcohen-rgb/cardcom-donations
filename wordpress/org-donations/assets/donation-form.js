@@ -15,9 +15,9 @@
   // lpTaxId: the ID number (normalized, '' = none) pre-filled on the open card page. Cardcom hides its ID field when we send one,
   // so a different ID in the form needs a new card page (taxTimer: ~1 s debounce while the donor types).
   let lpTaxId = null, taxTimer;
-  // lpCharge (N131): the amount the open card page charges now (the first prayer's amount); a change of it needs a new card page.
+  // lpCharge (N132): the amount the open card page charges now (the first prayer's amount); a change of it needs a new card page.
   let lpCharge = null;
-  // lpCharged (N131): Salesforce opened a card page that charges the first charge; after saving, the form waits for its result.
+  // lpCharged (N132): Salesforce opened a card page that charges the first charge; after saving, the form waits for its result.
   let lpCharged = false;
   const MSG_UPDATING_CARD = 'מעדכנים את דף התשלום…';
 
@@ -46,7 +46,7 @@
     const mi = inc.mincha ? (sameAmount() ? sh : pickerAmount('mincha')) : '';
     return { shacharit: sh, mincha: mi };
   }
-  /** N131: amount of one regular charge, charged on the card page: Shacharit's amount, or Mincha's for "רק מנחה". */
+  /** N132: amount of one regular charge, charged on the card page: Shacharit's amount, or Mincha's for "רק מנחה". */
   function chargeNow() {
     const a = amounts();
     const v = parseFloat(prayers(freq()).shacharit ? a.shacharit : a.mincha);
@@ -136,7 +136,7 @@
     if (m) $(m[1] + '_other').hidden = e.target.value !== 'other';
     syncPickers();
     estimate();
-    // N131: the open card page charges the amount it was opened with; a new amount needs a new card page.
+    // N132: the open card page charges the amount it was opened with; a new amount needs a new card page.
     if (lpId && !cardSaved && chargeNow() !== lpCharge) {
       clearTimeout(timer); clearTimeout(taxTimer); lpId = null; lpExpires = 0; lpTaxId = null; lpCharge = null; lpCharged = false;
       if (iframe) iframe.src = 'about:blank';
@@ -272,7 +272,7 @@
     const j = await post('org_donation_submit', Object.assign(fields(), { lp_id: lpId }));
     submitting = false;
     if (j.success || (j.data && j.data.done)) {
-      if (lpCharged) { await checkCharge(lpId); return; }   // N131: show whether the first charge went through
+      if (lpCharged) { await checkCharge(lpId); return; }   // N132: show whether the first charge went through
       showThanks((j.data && j.data.message) || 'תודה!');
       return;
     }
@@ -317,7 +317,7 @@
   }
 
   /**
-   * N131: asks the server for the result of the first charge, every 3 s for up to 45 s.
+   * N132: asks the server for the result of the first charge, every 3 s for up to 45 s.
    * Success → thank-you; Failed → "החיוב לא עבר בהצלחה" popup and a new card page; still pending at the end → thank-you that says
    * the charge is being checked (the result comes by email).
    */
@@ -337,7 +337,7 @@
     showThanks(last.message || 'הכרטיס נקלט והחיוב עדיין בבדיקה מול חברת האשראי. אישור יישלח אליך במייל.');
   }
 
-  /** N131: the first charge was declined: popup, then a new card page (same form values). */
+  /** N132: the first charge was declined: popup, then a new card page (same form values). */
   function chargeFailed(text) {
     const t = text || 'החיוב לא עבר בהצלחה. ניתן לנסות שוב עם אותו כרטיס או עם כרטיס אחר.';
     cardSaved = false; lpId = null; lpExpires = 0; lpTaxId = null; lpCharge = null; lpCharged = false;
@@ -384,7 +384,7 @@
       finishBtn.disabled = false;
       submit();
     } else if (lpCharged) {
-      chargeFailed();                                    // N131: the charging card page reported a failure
+      chargeFailed();                                    // N132: the charging card page reported a failure
     } else {
       msg.textContent = 'פרטי הכרטיס לא נקלטו. נסו שוב.' +
         (cfg.diners && !isDiners() ? ' אם הכרטיס הוא דיינרס, יש לסמן "הכרטיס שלי הוא דיינרס".' : '');

@@ -97,7 +97,7 @@ public class CardcomMock implements HttpCalloutMock {
     };
   }
 
-  /** N131: ChargeAndCreateToken page with a completed charge (token + TranzactionInfo, ResponseCode 0). */
+  /** N132: ChargeAndCreateToken page with a completed charge (token + TranzactionInfo, ResponseCode 0). */
   public static Map<String, Object> lpChargeSuccess(String lowProfileId, String returnValue, Decimal amount, Long tranzactionId) {
     Map<String, Object> m = lpSuccess(lowProfileId, returnValue);
     m.put('Operation', 'ChargeAndCreateToken');

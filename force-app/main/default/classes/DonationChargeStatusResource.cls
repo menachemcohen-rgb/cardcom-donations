@@ -1,5 +1,5 @@
 /**
- * N131: result of the first charge, asked by the WordPress form right after the donor saved the card.
+ * N132: result of the first charge, asked by the WordPress form right after the donor saved the card.
  * POST /donations/charge-status {lowProfileId, terminal?} → 200 {status, amount?}
  *   Success     the card page charged and Cardcom confirmed a completed charge (TranzactionId > 0, ResponseCode 0)
  *   Failed      Cardcom answered and there is no completed charge (declined, token only on a charging page, unknown page).
