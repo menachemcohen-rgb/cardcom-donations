@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Donor_Tax_Id_Text__c</fullName>
+    <description>N127: plain text copy of the donor's Israeli ID (replaces the encrypted Donor_Tax_Id__c, which Apex reads masked for users without View Encrypted Data). Sent in full to Cardcom on the monthly receipt. FLS: Donations_Admin and Donations_Integration only.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Israeli ID entered on the donation form, 9 digits including the check digit. Visible only to Donations_Admin. The org's existing Israeli_Id__c stays the main ID field; matching uses either.</inlineHelpText>
+    <label>Donor Tax ID</label>
+    <length>9</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

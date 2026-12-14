@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>TEMPORARY (N127). Only for running TaxIdTextBackfillBatch once. Assign to one admin, run the copy, then remove the assignment and delete this permission set (deploy-templates/n127-view-encrypted/README.md).</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>TEMP N127 View Encrypted Data</label>
+    <userPermissions>
+        <enabled>true</enabled>
+        <name>ViewEncryptedData</name>
+    </userPermissions>
+</PermissionSet>

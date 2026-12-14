@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Recovered_By__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>ATA-16: the successful charge that collected this declined charge.</description>
+    <inlineHelpText>The successful charge that collected this amount</inlineHelpText>
+    <label>Recovered By</label>
+    <referenceTo>Charge__c</referenceTo>
+    <relationshipLabel>Recovered Charges</relationshipLabel>
+    <relationshipName>Recovered_Charges</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

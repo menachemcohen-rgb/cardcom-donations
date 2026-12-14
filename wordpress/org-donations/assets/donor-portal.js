@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   // Pure helpers, exposed for the JS tests (tests/js) — hoisted function declarations below.
-  window.OrgDonPortalUtil = { prayers: prayers, amountPayload: amountPayload };
+  window.OrgDonPortalUtil = { prayers: prayers };
   const cfg = window.ORGDON_PORTAL; const root = document.getElementById('orgdon-portal');
   if (!cfg || !root) return;
   const $ = (sel) => root.querySelector(sel);
@@ -50,14 +50,6 @@
   function prayers(f) {
     return { shacharit: f === 'TwiceDaily' || f === 'OnceDaily', mincha: f === 'TwiceDaily' || f === 'MinchaOnly' };
   }
-  /** Fields posted to org_portal_amount: only the prayers the pledge charges; Mincha = Shacharit when "אותו סכום" is checked. */
-  function amountPayload(f, same, shacharit, mincha) {
-    const inc = prayers(f); const out = {};
-    if (inc.shacharit) out.shacharitAmount = String(shacharit);
-    if (inc.mincha) out.minchaAmount = String(f === 'TwiceDaily' && same ? shacharit : mincha);
-    return out;
-  }
-
   /** Summary rows: "סכום לשחרית" / "סכום למנחה" according to the frequency. */
   function renderAmounts() {
     const inc = prayers(ctx.frequencyCode);
@@ -74,74 +66,9 @@
     $('[data-role=frequency]').textContent = ctx.frequency;
     $('[data-role=card]').textContent = cardText();
     $('[data-role=contact]').textContent = cfg.contactLine;
-    renderPickers();
     $('[data-role=card-diners-wrap]').hidden = !ctx.diners;
     show('main');
-    tab(cfg.action || ctx.action || 'amount');
   }
-
-  /** One picker per charged prayer, pre-selected with its current amount; "אותו סכום" for TwiceDaily (checked when equal). */
-  function renderPickers() {
-    const inc = prayers(ctx.frequencyCode);
-    ['shacharit', 'mincha'].forEach((p) => {
-      root.querySelector('[data-prayer=' + p + ']').hidden = !inc[p];
-      $('[data-role=' + p + '-other-wrap]').hidden = true;
-      $('[data-role=' + p + '-err]').textContent = '';
-      if (!inc[p]) return;
-      chips($('[data-role=' + p + '-presets]'), p + '_preset', ctx[p + 'Amount']);
-      const other = $('#orgdon-' + p + '-other');
-      other.min = ctx.min; other.max = ctx.max; other.placeholder = 'בין ' + ctx.min + ' ל-' + ctx.max;
-    });
-    const twice = ctx.frequencyCode === 'TwiceDaily';
-    const same = root.querySelector('input[name=same_amount]');
-    $('[data-role=same-amount]').hidden = !twice;
-    same.checked = twice && ctx.shacharitAmount != null && Number(ctx.shacharitAmount) === Number(ctx.minchaAmount);
-    syncSame();
-  }
-  function syncSame() {
-    if (ctx.frequencyCode !== 'TwiceDaily') return;
-    root.querySelector('[data-prayer=mincha]').hidden = root.querySelector('input[name=same_amount]').checked;
-  }
-
-  /** Amount chips (presets + the current amount if it isn't one of them, checked) and a "סכום אחר" chip. */
-  function chips(box, name, current) {
-    box.textContent = '';
-    const values = ctx.presets.map(Number);
-    if (current != null && values.indexOf(Number(current)) < 0) values.push(Number(current));   // keep the current amount selectable
-    values.forEach((p) => {
-      const l = document.createElement('label'); l.className = 'orgdon-chip';
-      const i = document.createElement('input'); i.type = 'radio'; i.name = name; i.value = String(p);
-      if (current != null && p === Number(current)) i.checked = true;
-      const s = document.createElement('span'); s.textContent = money(p).replace(/\.00$/, '') + ' ₪';
-      l.append(i, s); box.append(l);
-    });
-    const l = document.createElement('label'); l.className = 'orgdon-chip orgdon-chip-other';
-    const i = document.createElement('input'); i.type = 'radio'; i.name = name; i.value = 'other';
-    const s = document.createElement('span'); s.textContent = 'סכום אחר';
-    l.append(i, s); box.append(l);
-  }
-
-  /** Amount chosen in a chip group: a valid string, '' if invalid (error shown), or null when nothing is selected. */
-  function chosenAmount(name, otherInput, errEl) {
-    const sel = root.querySelector('input[name=' + name + ']:checked');
-    if (!sel) return null;
-    const a = sel.value === 'other' ? otherInput.value.replace(',', '.') : sel.value;
-    const n = Number(a);
-    if (!a || isNaN(n) || n < ctx.min || n > ctx.max || !/^\d+(\.\d{1,2})?$/.test(a)) {
-      errEl.textContent = /^\d+(\.\d{1,2})?$/.test(a) && n > ctx.max
-        ? 'הסכום המקסימלי הוא ' + ctx.max + ' ₪ ליום.'
-        : 'נא לבחור סכום בין ' + ctx.min + ' ל-' + ctx.max + ' ₪.';
-      return '';
-    }
-    return a;
-  }
-
-  function tab(name) {
-    root.querySelectorAll('[data-tab]').forEach((b) => { const on = b.dataset.tab === name; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
-    root.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
-    msg('');
-  }
-  root.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) tab(b.dataset.tab); });
 
   // 3) verify (optional feature B6.9.6)
   root.querySelector('.orgdon-verify').addEventListener('submit', (e) => {
@@ -150,41 +77,7 @@
     load(v);
   });
 
-  // 4) amount
-  root.addEventListener('change', (e) => {
-    const m = /^(shacharit|mincha)_preset$/.exec(e.target.name || '');
-    if (m) $('[data-role=' + m[1] + '-other-wrap]').hidden = e.target.value !== 'other';
-    if (e.target.name === 'same_amount') syncSame();
-  });
-  root.querySelector('.orgdon-amount-form').addEventListener('submit', async (e) => {
-    e.preventDefault(); msg('');
-    const inc = prayers(ctx.frequencyCode);
-    const same = ctx.frequencyCode === 'TwiceDaily' && root.querySelector('input[name=same_amount]').checked;
-    const chosen = {}; let bad = false;
-    ['shacharit', 'mincha'].forEach((p) => {
-      $('[data-role=' + p + '-err]').textContent = '';
-      if (!inc[p] || (p === 'mincha' && same)) return;
-      const a = chosenAmount(p + '_preset', $('#orgdon-' + p + '-other'), $('[data-role=' + p + '-err]'));
-      if (a === null) { $('[data-role=' + p + '-err]').textContent = 'נא לבחור סכום.'; bad = true; }
-      else if (a === '') bad = true;
-      else chosen[p] = a;
-    });
-    if (bad) return;
-    const btn = e.submitter || root.querySelector('.orgdon-amount-form .orgdon-btn'); btn.disabled = true;
-    const j = await post('amount', amountPayload(ctx.frequencyCode, same, chosen.shacharit, chosen.mincha));
-    btn.disabled = false;
-    if (j.success) {
-      if (j.data.shacharitAmount != null) ctx.shacharitAmount = Number(j.data.shacharitAmount);
-      if (j.data.minchaAmount != null) ctx.minchaAmount = Number(j.data.minchaAmount);
-      renderAmounts(); renderPickers();
-      msg(j.data.message, 'ok');
-      return;
-    }
-    if (j.data && j.data.invalid) return invalid(j.data.message);
-    msg((j.data && j.data.message) || 'אירעה שגיאה. נסו שוב.', 'error');
-  });
-
-  // 5) card replacement
+  // 4) card replacement (amount changes go through the office: no amount controls on this page)
   const frameWrap = $('[data-role=card-frame-wrap]'); const frame = $('[data-role=card-frame]');
   const dinersBox = $('[data-role=card-diners]');   // shown only when Salesforce has a Diners terminal (ctx.diners)
   $('[data-role=card-start]').addEventListener('click', async (e) => {

@@ -31,12 +31,49 @@ private class DonorEmailServiceTest {
     Assert.isTrue(m.getSubject().contains('נקלטה'), m.getSubject());
     String body = m.getHtmlBody();
     Assert.isTrue(body.contains('שחרית ומנחה'), body);
-    Assert.isTrue(body.contains('a=card&amp;t=') && body.contains('a=amount&amp;t='), 'both permanent links');
-    Assert.isTrue(body.contains('להפסקת ההוראה'), 'phone to stop the pledge');
+    Assert.isTrue(body.contains('a=card&amp;t='), 'permanent card link');
+    Assert.isFalse(body.contains('a=amount&amp;t='), 'no amount button: amount changes go through the office');
+    Assert.isFalse(body.contains('שינוי סכום ההוראה'), body);
+    Assert.isTrue(body.contains('רוצה לעדכן את כרטיס האשראי?'), body);
+    Assert.isTrue(body.contains('הקישור אישי וקבוע'), body);
+    Assert.isTrue(body.contains('לשינוי סכום התרומה, להפסקת ההוראה או לכל שאלה:'), 'contact line');
     Assert.isTrue(body.contains('סעיף 46'), 'receipt comes separately');
     Assert.isNotNull([SELECT Welcome_Email_Sent_At__c FROM Opportunity WHERE Id = :p.Id].Welcome_Email_Sent_At__c);
     DonorEmailService.sendWelcome(new Set<Id>{ p.Id });
     Assert.areEqual(1, DonorEmailService.sentCount, 'never twice');
+  }
+
+  @IsTest
+  static void welcomeDefaultHasOnlyTheCardLink() {
+    String html = DonorEmailService.frame('<p>x</p>');
+    Assert.isTrue(html.contains('{{CardLink}}'));
+    Assert.isFalse(html.contains('{{AmountLink}}'));
+    Assert.isTrue(html.contains('לשינוי סכום התרומה, להפסקת ההוראה או לכל שאלה: {{ContactPhone}}{{ContactEmailPart}}'));
+  }
+
+  @IsTest
+  static void noDonorTemplateOffersAnAmountChange() {
+    // N130: the amount is changed only through the office
+    List<EmailTemplate> ts = [
+      SELECT DeveloperName, HtmlValue
+      FROM EmailTemplate
+      WHERE
+        DeveloperName IN (
+          'Donor_Welcome',
+          'Donor_Monthly_Summary',
+          'Donor_Payment_Failed',
+          'Donor_Payment_Failed_Reminder',
+          'Donor_Charge_Thanks'
+        )
+    ];
+    Assert.areEqual(5, ts.size(), 'the five donor templates');
+    for (EmailTemplate t : ts) {
+      String body = t.HtmlValue.substringAfter('-->'); // the admins' field list may mention {{AmountLink}}
+      Assert.isFalse(body.contains('{{AmountLink}}'), t.DeveloperName);
+      Assert.isFalse(body.contains('שינוי סכום ההוראה'), t.DeveloperName);
+      Assert.isTrue(body.contains('{{CardLink}}'), t.DeveloperName);
+      Assert.isTrue(body.contains('לשינוי סכום התרומה'), t.DeveloperName);
+    }
   }
 
   @IsTest

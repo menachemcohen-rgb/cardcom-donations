@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Welcome email (Donor_Welcome): only the "החלפת כרטיס אשראי" button; amount changes via the office (prod).
+  Note: deploying the template overwrites Donor_Welcome as edited in Setup (production matched the repo on 8.12.2026).
+  sf project deploy validate --target-org prod -x manifest/release-welcome-email-prod.xml --test-level RunSpecifiedTests --tests DonorEmailServiceTest
+  then: sf project deploy quick --job-id <id> --target-org prod
+-->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>DonorEmailService</members>
+        <members>DonorEmailServiceTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>Donations/Donor_Welcome</members>
+        <name>EmailTemplate</name>
+    </types>
+    <version>62.0</version>
+</Package>

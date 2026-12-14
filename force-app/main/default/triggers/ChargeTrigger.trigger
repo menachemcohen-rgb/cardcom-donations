@@ -9,11 +9,17 @@ trigger ChargeTrigger on Charge__c(after insert, after update) {
       changed = c.Status__c != 'Pending';
     } else {
       Boolean statusChanged = old.Status__c != c.Status__c && !(old.Status__c == 'Pending' && c.Status__c == 'Skipped');
-      changed = statusChanged || old.Is_Final_Failure__c != c.Is_Final_Failure__c;
+      changed =
+        statusChanged ||
+        old.Is_Final_Failure__c != c.Is_Final_Failure__c ||
+        old.Added_To_Outstanding__c != c.Added_To_Outstanding__c || // ATA-16: Outstanding_Amount__c
+        old.Recovered_By__c != c.Recovered_By__c;
     }
     if (changed)
       pledgeIds.add(c.Pledge__c);
   }
+  if (Trigger.isUpdate)
+    OutstandingService.markRecovered(Trigger.new, Trigger.oldMap); // ATA-16: a successful recovery marks the debts it collected
   if (!pledgeIds.isEmpty())
     PledgeRollupService.recalc(pledgeIds);
 }

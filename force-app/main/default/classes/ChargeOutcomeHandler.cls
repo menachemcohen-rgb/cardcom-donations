@@ -64,7 +64,7 @@ public without sharing class ChargeOutcomeHandler {
     c.Error_Category__c = cat;
     c.Status__c = 'Failed';
     if (cat == 'Card_Dead') {
-      c.Is_Final_Failure__c = true;
+      finalFailure(c);
       return r;
     } // D11/D12: no retry; next scheduled charges continue
     if (cat == 'Config') {
@@ -112,12 +112,18 @@ public without sharing class ChargeOutcomeHandler {
     c.Error_Message__c = null;
   }
 
+  /** No further attempt. A decline by the card company is owed and collected by the pledge's next charge (ATA-16). */
+  static void finalFailure(Charge__c c) {
+    c.Is_Final_Failure__c = true;
+    c.Added_To_Outstanding__c = OutstandingService.isOwed(c);
+  }
+
   static Result scheduleRetry(Result r, Boolean unknownOutcome) {
     Charge__c c = r.charge;
     Integer max = ChargeSettings.get().Max_Retries__c.intValue();
     Integer n = c.Attempt_Number__c.intValue();
     if (n >= max) {
-      c.Is_Final_Failure__c = true;
+      finalFailure(c);
       return r;
     }
     Datetime nb = ChargeRetryPolicy.nextWindow(ChargeCalendar.now().addMinutes(ChargeRetryPolicy.delayMinutes(n)));
@@ -125,6 +131,7 @@ public without sharing class ChargeOutcomeHandler {
       Pledge__c = c.Pledge__c,
       Contact__c = c.Contact__c,
       Amount__c = c.Amount__c,
+      Recovered_Amount__c = c.Recovered_Amount__c, // ATA-16: recomputed when the retry is sent (ChargeQueueable)
       Scheduled_Date__c = c.Scheduled_Date__c,
       Run_Date__c = nb.date(),
       Slot__c = c.Slot__c,

@@ -157,17 +157,19 @@ public without sharing class DonorEmailService {
     '<p>כדי שהתרומה תמשיך, אפשר לעדכן את פרטי הכרטיס בכפתור "החלפת כרטיס אשראי" כאן למטה. ' +
     'ננסה לחייב שוב במועדי החיוב הקבועים.</p>';
 
-  /** Greeting, the two permanent links, the phone to stop and the signature around a donor email body (the default templates). */
+  /**
+   * Greeting, the card link, the contact line and the signature around a donor email body (the default templates).
+   * No amount link: amount changes go through the office (client, 2026-12-08, N130).
+   */
   @TestVisible
   static String frame(String body) {
     return '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#222;max-width:600px">' +
       '<p>{{FirstName}} שלום,</p>' +
       body +
-      '<p><strong>רוצה לעדכן את ההוראה?</strong></p>' +
-      '<p><a href="{{CardLink}}" style="background:#1d4ed8;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">החלפת כרטיס אשראי</a>' +
-      ' &nbsp; <a href="{{AmountLink}}" style="background:#0f766e;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">שינוי סכום ההוראה</a></p>' +
-      '<p style="font-size:13px;color:#555">הקישורים אישיים וקבועים, ואין צורך בסיסמה – שמרו את המייל ואל תעבירו אותו לאחרים.</p>' +
-      '<p>להפסקת ההוראה או לשאלות: {{ContactPhone}}{{ContactEmailPart}}</p>' +
+      '<p><strong>רוצה לעדכן את כרטיס האשראי?</strong></p>' +
+      '<p><a href="{{CardLink}}" style="background:#1d4ed8;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">החלפת כרטיס אשראי</a></p>' +
+      '<p style="font-size:13px;color:#555">הקישור אישי וקבוע, ואין צורך בסיסמה – שמרו את המייל ואל תעבירו אותו לאחרים.</p>' +
+      '<p>לשינוי סכום התרומה, להפסקת ההוראה או לכל שאלה: {{ContactPhone}}{{ContactEmailPart}}</p>' +
       '<p>בתודה,<br>{{Signature}}</p></div>';
   }
 

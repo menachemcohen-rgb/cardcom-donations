@@ -5,7 +5,7 @@
  * MonthlyReceiptPlanner(period, contactIds) limits planning and sending to those Contacts, so a sandbox run can't send documents
  * to real donors (the scheduled run always passes null = everyone).
  * Deal_Numbers__c holds one entry per charge: {"d": deal number, "sum": amount, "date": yyyy-MM-dd (Israel), "auth": approval
- * number}, so the receipt can carry one credit card line per charge (Receipt_Payment_Mode__c = CreditCardLines). Receipts planned
+ * number}, so the receipt can list every charge (DealNumbers, the default since N126; CreditCardLines when chosen). Receipts planned
  * before this format hold plain deal numbers; MonthlyReceiptService reads both.
  */
 public without sharing class MonthlyReceiptPlanner implements Database.Batchable<SObject>, Database.Stateful {

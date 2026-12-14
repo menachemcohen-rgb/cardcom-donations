@@ -36,7 +36,7 @@ global without sharing class DonationPledgeResource {
           p.Donor_Last_Name__c = s(q, 'lastName');
           p.Donor_Email__c = s(q, 'email').toLowerCase();
           p.Donor_Phone__c = ContactMatcher.normPhone(s(q, 'phone'));
-          p.Donor_Tax_Id__c = String.isBlank(s(q, 'taxId')) ? null : s(q, 'taxId').leftPad(9, '0');
+          p.Donor_Tax_Id_Text__c = String.isBlank(s(q, 'taxId')) ? null : s(q, 'taxId').leftPad(9, '0');
           String freq = s(q, 'frequency');
           p.Frequency__c = freq;
           p.Charge_Amount__c = MicroPledges.hasSlot(freq, MicroPledges.SLOT_SHACHARIT)

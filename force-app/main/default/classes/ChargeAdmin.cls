@@ -7,7 +7,17 @@ public without sharing class ChargeAdmin {
   public static Integer requeueFailedConfig(Date runDate) {
     String pledgeType = MicroPledges.TYPE;
     List<Charge__c> failed = [
-      SELECT Id, Pledge__c, Contact__c, Amount__c, Scheduled_Date__c, Slot__c, Attempt_Number__c, ExternalUniqTranId__c, Attempt_Key__c
+      SELECT
+        Id,
+        Pledge__c,
+        Contact__c,
+        Amount__c,
+        Recovered_Amount__c,
+        Scheduled_Date__c,
+        Slot__c,
+        Attempt_Number__c,
+        ExternalUniqTranId__c,
+        Attempt_Key__c
       FROM Charge__c
       WHERE
         Status__c = 'Failed'
@@ -39,6 +49,7 @@ public without sharing class ChargeAdmin {
           Pledge__c = c.Pledge__c,
           Contact__c = c.Contact__c,
           Amount__c = c.Amount__c,
+          Recovered_Amount__c = c.Recovered_Amount__c, // ATA-16: keeps the slot amount; recomputed at send
           Scheduled_Date__c = c.Scheduled_Date__c,
           Run_Date__c = now.date(),
           Slot__c = c.Slot__c,

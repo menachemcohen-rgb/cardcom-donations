@@ -6,6 +6,7 @@
  *   failed finally (Is_Final_Failure__c), up to the first Success. Logical charges still Pending are not counted; Skipped and non-final
  *   failures (Config) are neutral: they neither count nor break the streak.
  * - When the streak reaches Max_Consecutive_Failures__c: one staff alert per streak (Failure_Alert_Sent_At__c). A Success re-arms it.
+ * - Outstanding_Amount__c = declined charges not collected yet (OutstandingService, ATA-16).
  * - Never changes StageName (D9). Only pledges of Type = Daily Donation Pledge are touched (D24).
  */
 public without sharing class PledgeRollupService {
@@ -92,6 +93,13 @@ public without sharing class PledgeRollupService {
       } else if (c.Status__c == 'Pending' && outcomeByLogical.get(ext) != 'Success') {
         outcomeByLogical.put(ext, 'Pending');
       }
+    }
+
+    // ATA-16: declined charges not collected yet; 0 when the pledge isn't Active (never charged or collected)
+    Map<Id, Decimal> owed = OutstandingService.outstanding(ids);
+    for (Opportunity p : pledges.values()) {
+      Decimal v = owed.get(p.Id);
+      changes.get(p.Id).Outstanding_Amount__c = p.StageName == MicroPledges.STAGE_ACTIVE && v != null ? v : 0;
     }
 
     // D38: document the last failed attempt on the pledge (the attempt itself keeps its own error fields)

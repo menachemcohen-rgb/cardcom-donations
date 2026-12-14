@@ -24,7 +24,7 @@ private class DonorPortalResourceTest {
     Map<String, Object> r = call('context', new Map<String, Object>{ 'token' => link('card'), 'clientIp' => '1.2.3.4' });
     Assert.areEqual(200, RestContext.response.statusCode);
     Assert.areEqual('card', r.get('action'));
-    Assert.areEqual('ישראל', r.get('firstName'), 'N126: the name the donor typed, not the Contact name');
+    Assert.areEqual('Avi', r.get('firstName'));
     Assert.areEqual('TwiceDaily', r.get('frequency'));
     Assert.areEqual('Active', r.get('status'));
     Assert.areEqual(4, ((List<Object>) r.get('presets')).size());
@@ -36,6 +36,7 @@ private class DonorPortalResourceTest {
   static void amountChangeAppliesFromTheNextChargeOnly() {
     // TC25, D16
     setup();
+    DonorPortalResource.AMOUNT_CHANGE_ENABLED = true; // the switched-off amount logic (N130)
     Charge__c pending = TestDataFactory.charge(p, Date.newInstance(2026, 11, 4), 'AM');
     insert pending;
     Map<String, Object> r = call(
@@ -64,6 +65,7 @@ private class DonorPortalResourceTest {
   static void shacharitAndMinchaAmountsChangeSeparately() {
     // D36
     setup();
+    DonorPortalResource.AMOUNT_CHANGE_ENABLED = true; // the switched-off amount logic (N130)
     Map<String, Object> r = call('amount', new Map<String, Object>{ 'token' => link('amount'), 'minchaAmount' => 8 });
     Assert.areEqual(200, RestContext.response.statusCode, String.valueOf(r));
     Opportunity after = [SELECT Charge_Amount__c, Mincha_Amount__c FROM Opportunity WHERE Id = :p.Id];
@@ -82,6 +84,7 @@ private class DonorPortalResourceTest {
   @IsTest
   static void slotThePledgeDoesNotHaveIsIgnored() {
     setup();
+    DonorPortalResource.AMOUNT_CHANGE_ENABLED = true; // the switched-off amount logic (N130)
     update new Opportunity(Id = p.Id, Frequency__c = 'OnceDaily');
     call('amount', new Map<String, Object>{ 'token' => link('amount'), 'minchaAmount' => 9 });
     Assert.isNull([SELECT Mincha_Amount__c FROM Opportunity WHERE Id = :p.Id].Mincha_Amount__c);
@@ -100,6 +103,7 @@ private class DonorPortalResourceTest {
   static void amountOutOfRangeOrWrongLinkIsRefused() {
     // TC26
     setup();
+    DonorPortalResource.AMOUNT_CHANGE_ENABLED = true; // the switched-off amount logic (N130)
     for (Object a : new List<Object>{ 0.5, 100, 'abc' }) {
       Map<String, Object> r = call('amount', new Map<String, Object>{ 'token' => link('amount'), 'amount' => a });
       Assert.areEqual(400, RestContext.response.statusCode, String.valueOf(a));
@@ -130,14 +134,18 @@ private class DonorPortalResourceTest {
     Map<String, Object> ui = (Map<String, Object>) m.lastBody('LowProfile/Create').get('UIDefinition');
     Assert.areEqual(true, ui.get('IsHideCardOwnerIdentityNumber'), 'N121: the ID field is always hidden');
     Assert.isFalse(ui.containsKey('CardOwnerIdentityNumberValue'), 'contact without an ID: nothing to pre-fill');
-    Assert.areEqual('ישראל ישראלי', ui.get('CardOwnerNameValue'), 'N126: the name from the form');
+    Assert.areEqual('Avi Cohen', ui.get('CardOwnerNameValue'), 'the contact name');
     Assert.areEqual(true, ui.get('IsHideCardOwnerName'));
   }
 
   @IsTest
   static void cardReplacementPrefillsTheContactIdNumber() {
     setup();
-    update new Contact(Id = [SELECT Donor_Contact__c FROM Opportunity WHERE Id = :p.Id].Donor_Contact__c, Donor_Tax_Id__c = '123456782');
+    update new Contact(
+      Id = [SELECT Donor_Contact__c FROM Opportunity WHERE Id = :p.Id]
+      .Donor_Contact__c,
+      Donor_Tax_Id_Text__c = '123456782'
+    );
     CardcomMock m = CardcomMock.install().always('LowProfile/Create', 200, CardcomMock.lpCreated('lp-card-0000000001'));
     Test.startTest();
     call('card', new Map<String, Object>{ 'token' => link('card'), 'returnUrlBase' => TestDataFactory.RETURN_URL });
@@ -229,6 +237,27 @@ private class DonorPortalResourceTest {
     Assert.areEqual(500, RestContext.response.statusCode);
   }
 
+  // ---- N130: donors can't change the amount (office only) ----
+  @IsTest
+  static void amountChangeIsRefused() {
+    setup();
+    Map<String, Object> r = call('amount', new Map<String, Object>{ 'token' => link('amount'), 'shacharitAmount' => 5 });
+    Assert.areEqual(400, RestContext.response.statusCode);
+    Assert.areEqual('AMOUNT_CHANGE_DISABLED', r.get('error'));
+    Assert.areEqual(3, [SELECT Charge_Amount__c FROM Opportunity WHERE Id = :p.Id].Charge_Amount__c.intValue());
+    Assert.areEqual(0, [SELECT COUNT() FROM Pledge_Change_Log__c WHERE Pledge__c = :p.Id]);
+  }
+
+  @IsTest
+  static void amountSentWithTheCardIsIgnored() {
+    setup();
+    Map<String, Object> r = startCard(7);
+    Assert.areEqual(200, RestContext.response.statusCode, String.valueOf(r));
+    Assert.isNull([SELECT New_Amount__c FROM Card_Change_Request__c].New_Amount__c);
+    Assert.areEqual('Completed', CardChangeService.complete('lp-card-0000000009', CardcomMock.lpSuccess('lp-card-0000000009', 'CARD-x')));
+    Assert.areEqual(3, [SELECT Charge_Amount__c FROM Opportunity WHERE Id = :p.Id].Charge_Amount__c.intValue());
+  }
+
   // ---------------------------------------------------------------- card + amount in one step
   static Map<String, Object> startCard(Object amount) {
     CardcomMock.install().always('LowProfile/Create', 200, CardcomMock.lpCreated('lp-card-0000000009'));
@@ -244,6 +273,7 @@ private class DonorPortalResourceTest {
   @IsTest
   static void newAmountWithTheCardAppliesOnlyWhenTheCardIsSaved() {
     setup();
+    DonorPortalResource.AMOUNT_CHANGE_ENABLED = true; // the switched-off amount logic (N130)
     Map<String, Object> r = startCard(7);
     Assert.areEqual(200, RestContext.response.statusCode, String.valueOf(r));
     Assert.areEqual(7, [SELECT New_Amount__c FROM Card_Change_Request__c].New_Amount__c.intValue());
@@ -263,6 +293,7 @@ private class DonorPortalResourceTest {
   @IsTest
   static void failedCardKeepsTheOldAmount() {
     setup();
+    DonorPortalResource.AMOUNT_CHANGE_ENABLED = true; // the switched-off amount logic (N130)
     startCard(7);
     Assert.areEqual('Failed', CardChangeService.complete('lp-card-0000000009', CardcomMock.lpFailed('lp-card-0000000009')));
     Assert.areEqual(3, [SELECT Charge_Amount__c FROM Opportunity WHERE Id = :p.Id].Charge_Amount__c.intValue());
@@ -271,6 +302,7 @@ private class DonorPortalResourceTest {
   @IsTest
   static void cardWithoutOrWithTheSameAmountChangesNoAmount() {
     setup();
+    DonorPortalResource.AMOUNT_CHANGE_ENABLED = true; // the switched-off amount logic (N130)
     startCard('3.00');
     Assert.isNull([SELECT New_Amount__c FROM Card_Change_Request__c].New_Amount__c, 'same amount = no change');
   }
@@ -278,6 +310,7 @@ private class DonorPortalResourceTest {
   @IsTest
   static void cardWithAnAmountOutOfRangeIsRefusedBeforeCardcom() {
     setup();
+    DonorPortalResource.AMOUNT_CHANGE_ENABLED = true; // the switched-off amount logic (N130)
     CardcomMock m = CardcomMock.install().always('LowProfile/Create', 200, CardcomMock.lpCreated('lp-card-0000000009'));
     Map<String, Object> r = call(
       'card',

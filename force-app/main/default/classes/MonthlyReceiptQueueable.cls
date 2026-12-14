@@ -85,7 +85,7 @@ public without sharing class MonthlyReceiptQueueable implements Queueable, Datab
         Contact__r.LastName,
         Contact__r.Email,
         Contact__r.MobilePhone,
-        Contact__r.Donor_Tax_Id__c
+        Contact__r.Donor_Tax_Id_Text__c
       FROM Monthly_Receipt__c
       WHERE Id IN :ids AND Status__c = 'Processing'
     ];

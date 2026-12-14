@@ -11,13 +11,12 @@ AMT='https://ato770.com/donor/?a=amount&t=eyJwIjoiMDA2V2wwMDAwMEFiQ2RFIiwiYSI6Im
 FREQ='שחרית ומנחה'; AMTS='שחרית 3.00 ₪ · מנחה 5.00 ₪'
 def signature():
     return SIGNER if ORG in SIGNER else SIGNER+', '+ORG
-def donor_msg(body):
+def donor_msg(body):   # N130: card link only; the amount is changed through the office
     return ('<div dir="rtl" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#222;max-width:600px">'
-      '<p>'+esc('ישראל')+' שלום,</p>'+body+'<p><strong>רוצה לעדכן את ההוראה?</strong></p>'
-      '<p><a href="'+esc(CARD)+'" style="background:#1d4ed8;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">החלפת כרטיס אשראי</a>'
-      ' &nbsp; <a href="'+esc(AMT)+'" style="background:#0f766e;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">שינוי סכום ההוראה</a></p>'
-      '<p style="font-size:13px;color:#555">הקישורים אישיים וקבועים, ואין צורך בסיסמה – שמרו את המייל ואל תעבירו אותו לאחרים.</p>'
-      '<p>להפסקת ההוראה או לשאלות: '+esc(PHONE)+' · '+esc(CEMAIL)+'</p>'
+      '<p>'+esc('ישראל')+' שלום,</p>'+body+'<p><strong>רוצה לעדכן את כרטיס האשראי?</strong></p>'
+      '<p><a href="'+esc(CARD)+'" style="background:#1d4ed8;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">החלפת כרטיס אשראי</a></p>'
+      '<p style="font-size:13px;color:#555">הקישור אישי וקבוע, ואין צורך בסיסמה – שמרו את המייל ואל תעבירו אותו לאחרים.</p>'
+      '<p>לשינוי סכום התרומה, להפסקת ההוראה או לכל שאלה: '+esc(PHONE)+' · '+esc(CEMAIL)+'</p>'
       '<p>בתודה,<br>'+esc(signature())+'</p></div>')
 def wrap(b): return '<div dir="rtl" style="font-family:Arial,sans-serif"><p>שלום,</p>'+b+'</div>'
 def table(h,rows): return '<table border="1" cellpadding="4" style="border-collapse:collapse"><tr>'+''.join('<th>'+esc(x)+'</th>' for x in h)+'</tr>'+rows+'</table>'

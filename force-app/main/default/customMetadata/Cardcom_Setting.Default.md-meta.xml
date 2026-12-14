@@ -76,7 +76,7 @@
     </values>
     <values>
         <field>Receipt_Payment_Mode__c</field>
-        <value xsi:type="xsd:string">CreditCardLines</value>
+        <value xsi:type="xsd:string">DealNumbers</value>
     </values>
     <values>
         <field>Receipt_Product_Description__c</field>

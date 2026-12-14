@@ -6,7 +6,7 @@ private class ContactNormalizationTest {
       LastName = 'Cohen',
       Email = ' Avi@Example.COM ',
       MobilePhone = '+972 52-123-4567',
-      Donor_Tax_Id__c = '123456782'
+      Donor_Tax_Id_Text__c = '123456782'
     );
     insert c;
     c = [SELECT Email_Normalized__c, Phone_Normalized__c, Tax_Id_Hash__c FROM Contact WHERE Id = :c.Id];
@@ -41,6 +41,17 @@ private class ContactNormalizationTest {
     c.put(ContactNormalization.LEGACY_ID_FIELD, '123456782');
     insert c;
     Assert.areEqual(ContactMatcher.taxIdHash('123456782'), [SELECT Tax_Id_Hash__c FROM Contact WHERE Id = :c.Id].Tax_Id_Hash__c);
+  }
+
+  @IsTest
+  static void unmigratedEncryptedIdKeepsItsHash() {
+    // N127: text field blank, encrypted field set (not copied yet) → Tax_Id_Hash__c is left unchanged on update
+    Contact c = new Contact(LastName = 'Old', Donor_Tax_Id_Text__c = '123456782');
+    insert c;
+    String hash = [SELECT Tax_Id_Hash__c FROM Contact WHERE Id = :c.Id].Tax_Id_Hash__c;
+    update new Contact(Id = c.Id, Donor_Tax_Id_Text__c = null, Donor_Tax_Id__c = '123456782');
+    update new Contact(Id = c.Id, Email = 'old@example.com');
+    Assert.areEqual(hash, [SELECT Tax_Id_Hash__c FROM Contact WHERE Id = :c.Id].Tax_Id_Hash__c);
   }
 
   @IsTest

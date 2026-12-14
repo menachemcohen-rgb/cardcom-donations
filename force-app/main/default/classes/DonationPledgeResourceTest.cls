@@ -108,7 +108,7 @@ private class DonationPledgeResourceTest {
         Frequency__c,
         Donor_Email__c,
         Donor_Phone__c,
-        Donor_Tax_Id__c,
+        Donor_Tax_Id_Text__c,
         Donor_Submitted__c,
         Pledge_Number__c,
         Client_Ip__c
@@ -120,7 +120,7 @@ private class DonationPledgeResourceTest {
     Assert.areEqual('TwiceDaily', p.Frequency__c);
     Assert.areEqual('donor@example.com', p.Donor_Email__c);
     Assert.areEqual('0521234567', p.Donor_Phone__c);
-    Assert.areEqual('000000018', p.Donor_Tax_Id__c);
+    Assert.areEqual('000000018', p.Donor_Tax_Id_Text__c);
     Assert.isTrue(p.Donor_Submitted__c);
     Assert.areEqual(Date.today(), p.CloseDate);
     Assert.areEqual(MicroPledges.fullName('ישראלי', 'ישראל', p.Pledge_Number__c), p.Name);

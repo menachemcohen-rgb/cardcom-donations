@@ -68,6 +68,9 @@ global without sharing class DonorPortalResource {
    * Both links go to the same donor; the action in the token only picks the tab that opens first (N92).
    */
   static Set<String> BOTH = new Set<String>{ 'card', 'amount' };
+  /** N130 (client, 8.12.2026): donors don't change the amount themselves; the office does it in Salesforce. */
+  @TestVisible
+  static Boolean AMOUNT_CHANGE_ENABLED = false;
 
   static Map<String, Object> context(String token, String ip, String verifyCode) {
     Opportunity p = DonorLinkToken.verify(token, BOTH, ip);
@@ -79,7 +82,7 @@ global without sharing class DonorPortalResource {
       presets.add(Integer.valueOf(x.trim()));
     return new Map<String, Object>{
       'action' => DonorLinkToken.parse(token).action,
-      'firstName' => String.isNotBlank(p.Donor_First_Name__c) ? p.Donor_First_Name__c : p.Donor_Contact__r?.FirstName, // N126
+      'firstName' => String.isNotBlank(p.Donor_Contact__r.FirstName) ? p.Donor_Contact__r.FirstName : p.Donor_First_Name__c,
       'amount' => MicroPledges.amountFor(p, MicroPledges.SLOT_SHACHARIT),
       'shacharitAmount' => p.Charge_Amount__c,
       'minchaAmount' => p.Mincha_Amount__c,
@@ -127,6 +130,8 @@ global without sharing class DonorPortalResource {
    */
   static Map<String, Object> amount(String token, String ip, Map<String, Object> body) {
     Opportunity p = DonorLinkToken.verify(token, BOTH, ip);
+    if (!AMOUNT_CHANGE_ENABLED)
+      throw err(400, 'AMOUNT_CHANGE_DISABLED'); // N130: amount changes go through the office only
     Boolean legacy = !body.containsKey('shacharitAmount') && !body.containsKey('minchaAmount') && body.get('amount') != null;
     Boolean hasSh = MicroPledges.hasSlot(p.Frequency__c, MicroPledges.SLOT_SHACHARIT);
     Boolean hasMi = MicroPledges.hasSlot(p.Frequency__c, MicroPledges.SLOT_MINCHA);
@@ -175,15 +180,18 @@ global without sharing class DonorPortalResource {
     String terminal = CardcomService.terminalKey(rawTerminal); // D39: 'Secondary' = the donor's new card is a Diners card
     if (terminal == CardcomService.SECONDARY && !CardcomService.hasSecondary())
       throw err(400, 'TERMINAL_NOT_CONFIGURED');
-    Decimal newAmount = rawAmount == null || String.isBlank(String.valueOf(rawAmount)) ? null : validAmount(rawAmount);
+    Decimal newAmount = !AMOUNT_CHANGE_ENABLED ||
+      rawAmount == null ||
+      String.isBlank(String.valueOf(rawAmount))
+      ? null // N130: an amount sent with a card replacement is ignored
+      : validAmount(rawAmount);
     if (newAmount == p.Charge_Amount__c)
       newAmount = null; // unchanged
     Integer today = [SELECT COUNT() FROM Card_Change_Request__c WHERE Pledge__c = :p.Id AND CreatedDate = TODAY];
     if (today >= 5)
       throw err(429, 'TOO_MANY');
     String key = 'CARD-' + UUID.randomUUID().toString();
-    // N121: the donor's ID and name are pre-filled on the Cardcom page, whose ID and name fields are hidden.
-    // N126: name from the form first, else the Contact; the ID stays Contact first.
+    // N121: the donor's ID and name are pre-filled on the Cardcom page, whose ID and name fields are hidden. Contact first, else the form.
     String pledgeType = MicroPledges.TYPE;
     Opportunity d = [
       SELECT
@@ -191,15 +199,18 @@ global without sharing class DonorPortalResource {
         Donor_Last_Name__c,
         Donor_Contact__r.FirstName,
         Donor_Contact__r.LastName,
-        Donor_Contact__r.Donor_Tax_Id__c
+        Donor_Contact__r.Donor_Tax_Id_Text__c
       FROM Opportunity
       WHERE Id = :p.Id AND Type = :pledgeType
     ];
     Contact c = d.Donor_Contact__r;
-    String taxId = c?.Donor_Tax_Id__c;
-    String ownerName = String.isNotBlank(d.Donor_Last_Name__c)
-      ? ((d.Donor_First_Name__c == null ? '' : d.Donor_First_Name__c) + ' ' + d.Donor_Last_Name__c).trim()
-      : (c != null && String.isNotBlank(c.LastName) ? ((c.FirstName == null ? '' : c.FirstName) + ' ' + c.LastName).trim() : '');
+    String taxId = c?.Donor_Tax_Id_Text__c;
+    String ownerName = c != null && String.isNotBlank(c.LastName)
+      ? ((c.FirstName == null ? '' : c.FirstName) + ' ' + c.LastName).trim()
+      : ((d.Donor_First_Name__c == null ? '' : d.Donor_First_Name__c) +
+          ' ' +
+          (d.Donor_Last_Name__c == null ? '' : d.Donor_Last_Name__c))
+          .trim();
     Map<String, Object> lp = CardcomService.createTokenLowProfile(
       terminal,
       key,

@@ -7,7 +7,7 @@ final class Org_Portal {
 
     public static function register(): void {
         add_shortcode('org_donor_portal', [self::class, 'render']);
-        foreach (['context', 'amount', 'card', 'card_status'] as $a) {
+        foreach (['context', 'card', 'card_status'] as $a) {   // no amount action: amount changes go through the office (N130)
             add_action("wp_ajax_org_portal_$a",        [self::class, "ajax_$a"]);
             add_action("wp_ajax_nopriv_org_portal_$a", [self::class, "ajax_$a"]);
         }
@@ -18,6 +18,12 @@ final class Org_Portal {
         $e = orgdon_const('ORG_DONATION_CONTACT_EMAIL');
         $parts = array_filter([$p, $e]);
         return $parts ? 'לפרטים פנו אלינו: ' . implode(' · ', $parts) : 'לפרטים פנו אלינו.';
+    }
+
+    /** Footer of the donor page: the amount is changed (and the pledge stopped) only through the office (N130). */
+    public static function portal_contact_line(): string {
+        $parts = array_filter([orgdon_const('ORG_DONATION_CONTACT_PHONE'), orgdon_const('ORG_DONATION_CONTACT_EMAIL')]);
+        return 'לשינוי סכום התרומה, להפסקת ההוראה או לכל שאלה' . ($parts ? ': ' . implode(' · ', $parts) : ' פנו אלינו.');
     }
 
     const FREQUENCY_HE = ['TwiceDaily' => 'שחרית ומנחה', 'OnceDaily' => 'רק שחרית', 'MinchaOnly' => 'רק מנחה'];
@@ -46,7 +52,7 @@ final class Org_Portal {
             'cardcomOrigin' => orgdon_const('ORG_CARDCOM_ORIGIN', 'https://secure.cardcom.solutions'),
             'selfOrigin'    => ORG_DONATION_ORIGIN,
             'invalidMsg'    => self::invalid_msg(),
-            'contactLine'   => self::contact_line(),
+            'contactLine'   => self::portal_contact_line(),
         ]);
         ob_start();
         include ORGDON_DIR . 'templates/portal.php';
@@ -111,35 +117,7 @@ final class Org_Portal {
         self::fail_generic($r);
     }
 
-    /** New amount per prayer: posts shacharitAmount and/or minchaAmount (only the prayers the pledge charges). */
-    public static function ajax_amount(): void {
-        $t = self::guard();
-        $payload = ['token' => $t];
-        foreach (['shacharitAmount', 'minchaAmount'] as $k) {
-            if (!isset($_POST[$k]) || trim((string) $_POST[$k]) === '') continue;
-            $raw = str_replace(',', '.', trim((string) wp_unslash($_POST[$k])));
-            if (!preg_match('/^\d{1,4}(\.\d{1,2})?$/', $raw)) wp_send_json_error(['message' => 'נא להזין סכום תקין.', 'field' => $k], 422);
-            $payload[$k] = (float) $raw;
-        }
-        if (count($payload) === 1) wp_send_json_error(['message' => 'נא לבחור סכום.', 'field' => 'shacharitAmount'], 422);
-        $r = self::call('/donor/amount', $payload);
-        if ($r['code'] === 200) {
-            $b = $r['body'];
-            $sh = self::num($b['shacharitAmount'] ?? null) ?? ($payload['shacharitAmount'] ?? null);
-            $mi = self::num($b['minchaAmount'] ?? null) ?? ($payload['minchaAmount'] ?? null);
-            $parts = [];
-            if ($sh !== null) $parts[] = 'שחרית ' . self::money($sh) . ' ₪';
-            if ($mi !== null) $parts[] = 'מנחה ' . self::money($mi) . ' ₪';
-            $msg = !empty($b['changed'])
-                ? 'הסכום עודכן: ' . implode(', ', $parts) . ', החל מהחיוב הבא. תודה!'
-                : 'הסכומים לא השתנו.';
-            wp_send_json_success(['message' => $msg, 'changed' => !empty($b['changed']), 'shacharitAmount' => $sh, 'minchaAmount' => $mi]);
-        }
-        if (($r['body']['error'] ?? '') === 'AMOUNT_RANGE') wp_send_json_error(['message' => 'הסכום אינו בטווח המותר.', 'field' => 'amount'], 422);
-        self::fail_generic($r);
-    }
-
-    /** Card replacement only (the amount is changed in its own tab). */
+    /** Card replacement only (no amount: changed only through the office, N130). */
     public static function ajax_card(): void {
         $t = self::guard('card', 5, 3600);
         $payload = ['token' => $t, 'returnUrlBase' => home_url('/cardcom-return/')];

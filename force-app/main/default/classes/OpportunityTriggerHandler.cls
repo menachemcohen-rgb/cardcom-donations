@@ -4,6 +4,7 @@
  * - Stopped → Active (resume, by the flow or a direct edit): Stop_Reason__c / Stop_Reason_Details__c are cleared (the Stop entry
  *   in Pledge_Change_Log__c and field history keep them), and Skipped/STOPPED charges for today or later give up their
  *   Attempt_Key__c, so the next planned run can create that slot again (N87). Nothing is re-sent: missed runs are not made up.
+ * - Stage change: Outstanding_Amount__c is 0 unless Active (ATA-16).
  * - Change log for the manual stage transitions (Stop, Resume, Cancel) and for donor-link revocation (Link_Version__c raised).
  * - Staff email for a high amount per charge (StaffAlertService.highAmount): a new pledge becoming Active with an amount above
  *   Charge_Settings__c.High_Amount_Alert__c in Shacharit or Mincha, or an Active pledge whose above-threshold amounts change.
@@ -14,11 +15,27 @@ public without sharing class OpportunityTriggerHandler {
 
   public static void beforeUpdate(List<Opportunity> news, Map<Id, Opportunity> olds) {
     String pledgeType = MicroPledges.TYPE;
+    Set<Id> becameActive = new Set<Id>();
     for (Opportunity n : news) {
-      if (n.Type == pledgeType && isResume(olds.get(n.Id).StageName, n.StageName)) {
+      if (n.Type != pledgeType)
+        continue;
+      String oldStage = olds.get(n.Id).StageName;
+      if (isResume(oldStage, n.StageName)) {
         n.Stop_Reason__c = null;
         n.Stop_Reason_Details__c = null;
       }
+      if (n.StageName != oldStage) {
+        if (n.StageName == MicroPledges.STAGE_ACTIVE)
+          becameActive.add(n.Id);
+        else
+          n.Outstanding_Amount__c = 0; // ATA-16: Stopped/Cancelled pledges are never collected
+      }
+    }
+    if (!becameActive.isEmpty()) {
+      Map<Id, Decimal> owed = OutstandingService.outstanding(becameActive);
+      for (Opportunity n : news)
+        if (becameActive.contains(n.Id))
+          n.Outstanding_Amount__c = owed.containsKey(n.Id) ? owed.get(n.Id) : 0;
     }
   }
 

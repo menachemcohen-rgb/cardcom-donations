@@ -64,8 +64,8 @@ private class PledgeValidationRulesTest {
 
   @IsTest
   static void contactTaxIdMustBeNineDigits() {
-    assertFails(Database.insert(new Contact(LastName = 'Bad', Donor_Tax_Id__c = '12345'), false), 'The Israeli ID must have 9 digits');
-    assertSucceeds(Database.insert(new Contact(LastName = 'Good', Donor_Tax_Id__c = '000000018'), false));
+    assertFails(Database.insert(new Contact(LastName = 'Bad', Donor_Tax_Id_Text__c = '12345'), false), 'The Israeli ID must have 9 digits');
+    assertSucceeds(Database.insert(new Contact(LastName = 'Good', Donor_Tax_Id_Text__c = '000000018'), false));
   }
 
   @IsTest

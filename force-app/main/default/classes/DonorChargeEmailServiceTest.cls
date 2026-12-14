@@ -96,7 +96,7 @@ private class DonorChargeEmailServiceTest {
     Assert.isTrue(html.contains('היום נתרמו 6.00 ₪ (עבור 06/11 ו-07/11)'), html);
     Assert.isTrue(html.contains('מהכרטיס השמור'), 'no Last4 yet (B5.3)');
     Assert.isTrue(html.contains('?a=card&amp;t='), 'card link');
-    Assert.isTrue(html.contains('?a=amount&amp;t='), 'amount link');
+    Assert.isFalse(html.contains('?a=amount'), 'no amount link: office only (N130)');
     Assert.isTrue(m.getSubject().contains('6.00 ₪'));
     Assert.areEqual('היום, 06/11/2026, נתרמו 3.00 ₪', DonorChargeEmailService.chargeLines(new List<Charge__c>{ cs[0] }, 3));
   }

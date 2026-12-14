@@ -249,6 +249,6 @@ public without sharing class DonorChargeEmailService {
   static final String FALLBACK_HTML =
     '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6">' +
     '<p>{{FirstName}} שלום,</p><p>תודה! {{ChargeLines}} {{CardPhrase}} ל{{OrgName}}.</p><p>{{ImpactSentence}}</p>' +
-    '<p><a href="{{CardLink}}">החלפת כרטיס אשראי</a> · <a href="{{AmountLink}}">שינוי סכום ההוראה</a></p>' +
-    '<p>לביטול ההוראה או לשאלות: {{ContactPhone}} · {{ContactEmail}}</p><p>בתודה,<br>{{SignerName}}, {{OrgName}}</p></div>';
+    '<p><a href="{{CardLink}}">החלפת כרטיס אשראי</a></p>' +
+    '<p>לשינוי סכום התרומה, לביטול ההוראה או לכל שאלה: {{ContactPhone}} · {{ContactEmail}}</p><p>בתודה,<br>{{SignerName}}, {{OrgName}}</p></div>';
 }

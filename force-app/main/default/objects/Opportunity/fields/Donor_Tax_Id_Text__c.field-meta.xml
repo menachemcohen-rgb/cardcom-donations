@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Donor_Tax_Id_Text__c</fullName>
+    <description>N127: plain text copy of the Israeli ID entered on the form (replaces the encrypted Donor_Tax_Id__c). FLS: Donations_Admin and Donations_Integration only.</description>
+    <externalId>false</externalId>
+    <label>Israeli ID (Form, text)</label>
+    <length>9</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

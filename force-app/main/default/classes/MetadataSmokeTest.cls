@@ -6,6 +6,7 @@
  * It also records the encryption choice (Part C E15/E16): Token__c and Donor_Tax_Id__c must be
  * encrypted and NOT filterable (Classic Encrypted Text, or Shield probabilistic). If this assertion
  * fails, the org uses a filterable encryption scheme and the decision must be revisited.
+ * N127: the ID now lives in the plain-text Donor_Tax_Id_Text__c (Contact, Opportunity); the encrypted fields stay until removed.
  */
 @IsTest
 private class MetadataSmokeTest {
@@ -79,9 +80,10 @@ private class MetadataSmokeTest {
       Contact.SObjectType,
       new List<F>{
         new F('Donor_Tax_Id__c', Schema.DisplayType.ENCRYPTEDSTRING).len(9),
+        new F('Donor_Tax_Id_Text__c', Schema.DisplayType.STRING).len(9),
         new F('Tax_Id_Hash__c', Schema.DisplayType.STRING).len(64),
         new F('Email_Normalized__c', Schema.DisplayType.STRING).len(255),
-        new F('Phone_Normalized__c', Schema.DisplayType.STRING).len(10),
+        new F('Phone_Normalized__c', Schema.DisplayType.STRING).len(16),
         new F('Needs_Review__c', Schema.DisplayType.BOOLEAN),
         new F('Review_Reason__c', Schema.DisplayType.TEXTAREA).len(2000),
         new F('Donor_Source__c', Schema.DisplayType.PICKLIST)
@@ -116,6 +118,7 @@ private class MetadataSmokeTest {
         new F('Donor_Email__c', Schema.DisplayType.EMAIL),
         new F('Donor_Phone__c', Schema.DisplayType.PHONE),
         new F('Donor_Tax_Id__c', Schema.DisplayType.ENCRYPTEDSTRING).len(9),
+        new F('Donor_Tax_Id_Text__c', Schema.DisplayType.STRING).len(9),
         new F('Donor_Submitted__c', B),
         new F('Terms_Accepted_At__c', DT),
         new F('Client_Ip__c', S).len(45),
@@ -545,6 +548,8 @@ private class MetadataSmokeTest {
       'Pledge_Card_History__c.Token__c',
       'Opportunity.Donor_Tax_Id__c',
       'Contact.Donor_Tax_Id__c',
+      'Opportunity.Donor_Tax_Id_Text__c',
+      'Contact.Donor_Tax_Id_Text__c',
       'Contact.Tax_Id_Hash__c'
     };
     Assert.areEqual(0, [SELECT COUNT() FROM FieldPermissions WHERE ParentId = :ps[0].Id AND Field IN :sensitive], 'no token / ID');

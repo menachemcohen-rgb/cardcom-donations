@@ -3,7 +3,7 @@
     <fullName>VR_Tax_Id_Format</fullName>
     <active>true</active>
     <description>B2.1. Check digit is validated in Apex only.</description>
-    <errorConditionFormula>AND(NOT(ISBLANK(Donor_Tax_Id__c)), NOT(REGEX(Donor_Tax_Id__c, "^[0-9]{9}$")))</errorConditionFormula>
-    <errorDisplayField>Donor_Tax_Id__c</errorDisplayField>
+    <errorConditionFormula>AND(NOT(ISBLANK(Donor_Tax_Id_Text__c)), NOT(REGEX(Donor_Tax_Id_Text__c, "^[0-9]{9}$")))</errorConditionFormula>
+    <errorDisplayField>Donor_Tax_Id_Text__c</errorDisplayField>
     <errorMessage>The Israeli ID must have 9 digits (including leading zeros).</errorMessage>
 </ValidationRule>
