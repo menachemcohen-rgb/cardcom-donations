@@ -424,6 +424,26 @@ public without sharing class StaffAlertService {
     markSent('Schedule_Changed_Sent_On__c');
   }
 
+  /** N134: charge runs of today that were missed while the jobs were not scheduled were run now. Sent every time. */
+  public static void missedRunsCaughtUp(List<String> kinds) {
+    Map<String, String> he = new Map<String, String>{
+      'AM' => 'שחרית',
+      'EveAM' => 'שחרית (ערב שבת/חג)',
+      'PM' => 'מנחה',
+      'EvePM' => 'מנחה (ערב שבת/חג)'
+    };
+    String items = '';
+    for (String k : kinds)
+      items += '<li>' + EmailUtil.esc(he.containsKey(k) ? he.get(k) : k) + '</li>';
+    sendTemplate(
+      'Staff_Missed_Runs',
+      'ריצת חיוב שהוחמצה בוצעה עכשיו',
+      '<p>ריצות החיוב של היום שזמנן עבר בזמן שהמשימות המתוזמנות לא היו רשומות בוצעו עכשיו:</p><ul>{{Errors}}</ul>' +
+      '<p>אין חיוב כפול: חיוב שכבר נוצר לא נוצר שוב.</p>',
+      new Map<String, String>{ 'Errors' => items }
+    );
+  }
+
   /** B6.9.5: the org's daily single-email budget is almost used up — donor thank-you emails are being skipped. Once a day. */
   /** The integration user could not apply a schedule command (N42). Sent every time: it answers an admin's request. */
   public static void scheduleFailed(String command, List<String> errs) {

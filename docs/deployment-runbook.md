@@ -66,8 +66,11 @@ is on. Unschedule, deploy, schedule again (Anonymous Apex, as any admin; the int
 2. Deploy.
 3. `DonationSetup.request('SCHEDULE_ALL');` — expect 14 `Donations …` jobs again and the staff email "זמני חיוב עודכנו".
 
-Do it outside the charge times (not at 06:00/08:00/11:00/20:00 or on the hour before them). A run missed while unscheduled is not
-made up; if one was missed, run `ChargePlanner.plan(Date.today(), 'AM')` (or `'PM'`) by hand.
+Do it outside the charge times: keep 15 minutes clear before and after every time in `Charge_Settings__c` (production: Shacharit
+06:00, Mincha 15:15, and the eve times), so that `SCHEDULE_ALL` is back before the next run. If a run of **today** was missed anyway,
+`SCHEDULE_ALL` / `RESCHEDULE` runs it at once (N134: due time passed, no scheduled charge of today's date and slot) and staff get
+"ריצת חיוב שהוחמצה בוצעה עכשיו". A run of an earlier day is not made up; after every redeploy check Apex Jobs / Charges that the
+next run happened.
 
 | Phase | B10 | Source | Notes |
 |---|---|---|---|

@@ -117,6 +117,8 @@ public with sharing class DonationSetup {
       try {
         if (e.Command__c == 'RESCHEDULE') {
           errs = reschedule();
+          if (errs.isEmpty())
+            catchUp();
         } else if (e.Command__c == 'SCHEDULE_ALL') {
           if (UserInfo.getTimeZone().getID() != 'Asia/Jerusalem')
             errs.add('אזור הזמן של המשתמש חייב להיות Asia/Jerusalem');
@@ -124,6 +126,7 @@ public with sharing class DonationSetup {
             unscheduleAll();
             scheduleAll();
             StaffAlertService.scheduleChanged(ChargeSettings.get());
+            catchUp();
           }
         } else if (e.Command__c == 'UNSCHEDULE_ALL') {
           unscheduleAll();
@@ -136,6 +139,20 @@ public with sharing class DonationSetup {
       if (!errs.isEmpty())
         StaffAlertService.scheduleFailed(e.Command__c, errs);
     }
+  }
+
+  /** N134: today's runs missed while the jobs were unscheduled run now; staff are told which. Never throws. */
+  @TestVisible
+  static List<String> catchUp() {
+    List<String> done = new List<String>();
+    try {
+      done = DonationChargeScheduler.catchUpMissed();
+      if (!done.isEmpty())
+        StaffAlertService.missedRunsCaughtUp(done);
+    } catch (Exception ex) {
+      StaffAlertService.scheduleFailed('CATCH_UP', new List<String>{ ex.getMessage() });
+    }
+    return done;
   }
 
   public class Result {
