@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Release N134 (prod): Shacharit and Mincha amounts of a pledge can have at most 2 digits after the decimal point.
+  Deploy outside a charge run.
+  sf project deploy start -o prod -x manifest/release-n134-prod.xml -l RunSpecifiedTests -t PledgeValidationRulesTest
+-->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>PledgeValidationRulesTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>Opportunity-iw</members>
+        <name>CustomObjectTranslation</name>
+    </types>
+    <types>
+        <members>Opportunity.VR_Amount_Two_Decimals</members>
+        <name>ValidationRule</name>
+    </types>
+    <version>62.0</version>
+</Package>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>VR_Amount_Two_Decimals</fullName>
+    <active>true</active>
+    <description>N134: Cardcom charges 2 decimals; a third one makes Charge__c.Amount__c differ from the amount charged. Checked only when an amount changes, so it never blocks the charge engine's roll-up updates.</description>
+    <errorConditionFormula>AND(
+    ISPICKVAL(Type, 'Daily Donation Pledge'),
+    OR(
+        AND(
+            OR(ISNEW(), ISCHANGED(Charge_Amount__c)),
+            NOT(ISBLANK(Charge_Amount__c)),
+            Charge_Amount__c &lt;&gt; ROUND(Charge_Amount__c, 2)
+        ),
+        AND(
+            OR(ISNEW(), ISCHANGED(Mincha_Amount__c)),
+            NOT(ISBLANK(Mincha_Amount__c)),
+            Mincha_Amount__c &lt;&gt; ROUND(Mincha_Amount__c, 2)
+        )
+    )
+)</errorConditionFormula>
+    <errorMessage>The amount can have at most 2 digits after the decimal point.</errorMessage>
+</ValidationRule>
