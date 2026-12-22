@@ -56,6 +56,10 @@
         <name>VR_Amount_Range</name>
     </validationRules>
     <validationRules>
+        <errorMessage>אפשר להזין עד 2 ספרות אחרי הנקודה בסכום.</errorMessage>
+        <name>VR_Amount_Two_Decimals</name>
+    </validationRules>
+    <validationRules>
         <errorMessage>הוראה שבוטלה אינה ניתנת לשינוי סטטוס.</errorMessage>
         <name>VR_No_Reactivate_Cancelled</name>
     </validationRules>

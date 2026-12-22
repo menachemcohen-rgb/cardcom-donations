@@ -37,6 +37,7 @@ private class PledgeValidationRulesTest {
   private static final Map<String, String> HE = new Map<String, String>{
     'The Israeli ID must have 9 digits' => 'ת"ז חייבת להכיל 9 ספרות',
     'The amount must be between the configured minimum and maximum' => 'הסכום חייב להיות בין המינימום למקסימום',
+    'The amount can have at most 2 digits after the decimal point' => 'אפשר להזין עד 2 ספרות אחרי הנקודה',
     'An active pledge needs a card token and a linked donor' => 'הוראה פעילה חייבת אסימון כרטיס ותורם משויך',
     'A stop reason is required' => 'חובה לבחור סיבת הפסקה',
     'details are required' => 'חובה למלא פירוט',
@@ -73,6 +74,17 @@ private class PledgeValidationRulesTest {
     assertFails(Database.insert(pledge('Pending_Verification', 0.5), false), 'The amount must be between the configured minimum and maximum');
     assertFails(Database.insert(pledge('Pending_Verification', 999), false), 'The amount must be between the configured minimum and maximum');
     assertSucceeds(Database.insert(pledge('Pending_Verification', 3), false));
+  }
+
+  @IsTest
+  static void amountsHaveAtMostTwoDecimals() {
+    String msg = 'The amount can have at most 2 digits after the decimal point';
+    assertFails(Database.insert(pledge('Pending_Verification', 12.833), false), msg);
+    Opportunity o = pledge('Pending_Verification', 12.83);
+    assertSucceeds(Database.insert(o, false));
+    assertFails(Database.update(new Opportunity(Id = o.Id, Charge_Amount__c = 12.833), false), msg);
+    assertFails(Database.update(new Opportunity(Id = o.Id, Mincha_Amount__c = 5.005), false), msg);
+    assertSucceeds(Database.update(new Opportunity(Id = o.Id, Mincha_Amount__c = 5.5), false));
   }
 
   @IsTest
